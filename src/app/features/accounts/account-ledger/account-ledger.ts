@@ -38,6 +38,7 @@ import { downloadCsv, downloadPdf, ExportCell } from '../../../core/utils/export
 import {
   endOfLastMonth,
   endOfMonth,
+  formatDisplayDate,
   startOfLastMonth,
   startOfMonth,
   toIsoDate,
@@ -344,7 +345,7 @@ export class AccountLedgerPage {
   }
 
   formatDate(value: string | Date): string {
-    return new Date(value).toLocaleDateString();
+    return formatDisplayDate(value);
   }
 
   entryLabel(entry: AccountEntry): string {
@@ -440,7 +441,7 @@ export class AccountLedgerPage {
       if (items.length > 0) {
         items.forEach((item, index) => {
           rows.push([
-            index === 0 ? row.date : '',
+            index === 0 ? this.formatDate(row.date) : '',
             index === 0 ? typeLabel : '',
             index === 0 ? particular : '',
             this.purchaseItemName(item),
@@ -454,7 +455,7 @@ export class AccountLedgerPage {
         });
       } else {
         rows.push([
-          row.date,
+          this.formatDate(row.date),
           typeLabel,
           particular,
           '',
@@ -473,7 +474,7 @@ export class AccountLedgerPage {
 
     return {
       title: `Account ledger · ${data.party.name}`,
-      subtitle: `${from} to ${to} · Opening ${this.formatAmount(data.openingBalance)} · Closing ${this.formatAmount(data.closingBalance)}`,
+      subtitle: `${formatDisplayDate(from)} to ${formatDisplayDate(to)} · Opening ${this.formatAmount(data.openingBalance)} · Closing ${this.formatAmount(data.closingBalance)}`,
       headers,
       rows,
       filename: `ledger-${data.party.name.replace(/\s+/g, '-')}`,

@@ -26,7 +26,7 @@ import {
 } from '../../../core/query';
 import { apiErrorMessage } from '../../../core/utils/api-error';
 import { dacBookingLabel, distributorOptionLabel } from '../../../core/utils/distributor';
-import { toIsoDate } from '../../../core/utils/date';
+import { formatDisplayDate, toIsoDate } from '../../../core/utils/date';
 import { downloadCsv, downloadPdf } from '../../../core/utils/export-report';
 import { toastMissingRequired } from '../../../core/utils/form-validation';
 import { toUpperAlpha, UppercaseInputDirective } from '../../../shared/uppercase-input.directive';
@@ -304,8 +304,7 @@ export class DacReportPage {
   }
 
   formatDate(value: string | Date | null): string {
-    if (!value) return '—';
-    return new Date(value).toLocaleDateString();
+    return formatDisplayDate(value);
   }
 
   formatAmount(value: number): string {
@@ -344,7 +343,7 @@ export class DacReportPage {
 
     return {
       title: 'DAC Report',
-      subtitle: `${from} to ${to} · ${rows.length} DACs · Total ${this.formatAmount(this.totalAmount())}`,
+      subtitle: `${formatDisplayDate(from)} to ${formatDisplayDate(to)} · ${rows.length} DACs · Total ${this.formatAmount(this.totalAmount())}`,
       headers: [
         'DAC date',
         'Next date',

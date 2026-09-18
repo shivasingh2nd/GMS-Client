@@ -35,7 +35,7 @@ import {
 import { apiErrorMessage } from '../../../core/utils/api-error';
 import { formatCurrency } from '../../../core/utils/account-balance';
 import { distributorOptionLabel } from '../../../core/utils/distributor';
-import { endOfMonth, startOfMonth, toIsoDate } from '../../../core/utils/date';
+import { endOfMonth, formatDisplayDate, startOfMonth, toIsoDate } from '../../../core/utils/date';
 import { downloadCsv, downloadPdf, ExportCell } from '../../../core/utils/export-report';
 import { toastMissingRequired } from '../../../core/utils/form-validation';
 import { toUpperAlpha, UppercaseInputDirective } from '../../../shared/uppercase-input.directive';
@@ -402,7 +402,7 @@ export class PurchasesPage {
   }
 
   formatDate(value: string): string {
-    return new Date(value).toLocaleDateString();
+    return formatDisplayDate(value);
   }
 
   exportCsv(): void {
@@ -463,7 +463,7 @@ export class PurchasesPage {
 
     return {
       title: 'Purchases report',
-      subtitle: `${from} to ${to} · ${purchases.length} purchases`,
+      subtitle: `${formatDisplayDate(from)} to ${formatDisplayDate(to)} · ${purchases.length} purchases`,
       headers,
       rows,
       filename: `purchases-${from}-${to}`,

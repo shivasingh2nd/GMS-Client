@@ -41,7 +41,7 @@ import {
 } from '../../../core/models/gms.models';
 import { apiErrorMessage } from '../../../core/utils/api-error';
 import { formatCurrency } from '../../../core/utils/account-balance';
-import { toIsoDate } from '../../../core/utils/date';
+import { formatDisplayDate, toIsoDate } from '../../../core/utils/date';
 import { toastMissingRequired } from '../../../core/utils/form-validation';
 import { HpPayConsumerFields } from '../../../core/utils/hp-pay-profile';
 import { HpPayScreenshotUpload } from '../../../shared/hp-pay-screenshot-upload/hp-pay-screenshot-upload';
@@ -389,6 +389,10 @@ export class DacEntryPage {
   formatDate(value: string | Date | null): string {
     if (!value) return '—';
     return new Date(value).toLocaleDateString();
+  }
+
+  formatCalculatedDate(value: string | Date | null): string {
+    return formatDisplayDate(value);
   }
 
   formatAmount(value: number): string {
