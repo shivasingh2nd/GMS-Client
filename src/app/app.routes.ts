@@ -80,6 +80,11 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'trash',
+        loadComponent: () =>
+          import('./features/trash/trash-page/trash-page').then((m) => m.TrashPage),
+      },
+      {
         path: 'users',
         canActivate: [adminGuard],
         loadComponent: () =>

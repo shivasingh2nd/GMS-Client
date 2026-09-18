@@ -76,4 +76,8 @@ export const queryKeys = {
     all: ['users'] as const,
     list: () => ['users'] as const,
   },
+  trash: {
+    all: ['trash'] as const,
+    list: () => ['trash'] as const,
+  },
 } as const;

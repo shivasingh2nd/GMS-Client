@@ -11,6 +11,7 @@ export const STALE = {
   summary: 60_000,
   ledger: 30_000,
   users: 5 * 60_000,
+  trash: 30_000,
 } as const;
 
 export const GC_TIME = 30 * 60_000;

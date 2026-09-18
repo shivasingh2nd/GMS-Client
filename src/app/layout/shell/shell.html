@@ -54,7 +54,7 @@
   <ng-template #footer></ng-template>
 </p-confirmdialog>
 
-<div class="min-h-screen lg:grid lg:grid-cols-[272px_1fr]">
+<div class="min-h-screen lg:grid lg:h-screen lg:grid-cols-[272px_1fr] lg:overflow-hidden">
   @if (sidebarOpen()) {
     <button
       type="button"
@@ -65,7 +65,7 @@
   }
 
   <aside
-    class="gms-sidebar fixed inset-y-0 left-0 z-50 flex w-[min(18rem,86vw)] flex-col overflow-hidden bg-[linear-gradient(165deg,#103533_0%,#0c6b6f_48%,#147f79_100%)] px-4 py-5 text-white shadow-2xl transition-transform duration-300 lg:static lg:z-auto lg:w-auto lg:translate-x-0 lg:shadow-none"
+    class="gms-sidebar fixed inset-y-0 left-0 z-50 flex w-[min(18rem,86vw)] flex-col overflow-hidden bg-[linear-gradient(165deg,#103533_0%,#0c6b6f_48%,#147f79_100%)] px-4 py-5 text-white shadow-2xl transition-transform duration-300 lg:static lg:z-auto lg:h-screen lg:w-auto lg:translate-x-0 lg:shadow-none"
     [class.-translate-x-full]="!sidebarOpen()"
     [class.translate-x-0]="sidebarOpen()"
     aria-label="Main navigation"
@@ -120,18 +120,29 @@
         <p class="truncate text-sm font-semibold">{{ auth.user()?.name || 'User' }}</p>
         <p class="truncate text-xs text-teal-50/70">{{ auth.user()?.email }}</p>
       </div>
-      <p-button
-        class="mt-3 block"
-        label="Sign out"
-        icon="pi pi-sign-out"
-        [text]="true"
-        styleClass="w-full justify-start !text-teal-50/90 hover:!bg-white/10"
-        (onClick)="logout()"
-      />
+      <div class="mt-3 flex items-center gap-2">
+        <p-button
+          class="flex-1"
+          label="Sign out"
+          icon="pi pi-sign-out"
+          [text]="true"
+          styleClass="w-full justify-start !text-teal-50/90 hover:!bg-white/10"
+          (onClick)="logout()"
+        />
+        <a
+          routerLink="/trash"
+          routerLinkActive="bg-white/18 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.18)]"
+          class="flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-teal-50/90 transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          title="Deleted entries"
+        >
+          <i class="pi pi-trash text-[0.95rem]" aria-hidden="true"></i>
+          Trash
+        </a>
+      </div>
     </div>
   </aside>
 
-  <div class="flex min-h-screen flex-col">
+  <div class="flex min-h-screen flex-col lg:h-screen lg:min-h-0 lg:overflow-y-auto">
     <header
       class="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-[var(--gms-line)] bg-white/65 px-4 py-3 backdrop-blur-md sm:px-5 sm:py-4"
     >

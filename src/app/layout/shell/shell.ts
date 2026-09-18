@@ -41,6 +41,7 @@ export class ShellLayout {
   readonly title = computed(() => {
     const path = this.url();
     if (path.includes('/users')) return 'Users';
+    if (path.includes('/trash')) return 'Trash';
     if (path.includes('/dashboard')) return 'Dashboard';
     if (path.includes('/purchases')) return 'Purchases';
     if (path.includes('/items')) return 'Items';
@@ -56,6 +57,7 @@ export class ShellLayout {
   readonly subtitle = computed(() => {
     const path = this.url();
     if (path.includes('/users')) return 'Create and deactivate workspace users';
+    if (path.includes('/trash')) return 'Deleted entries from every module';
     if (path.includes('/dashboard')) return 'Receivables, recent activity, and quick actions';
     if (path.includes('/purchases')) return 'Stock purchased from distributors · current month by default';
     if (path.includes('/items')) return 'Stock item master';

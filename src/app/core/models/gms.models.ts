@@ -188,3 +188,30 @@ export interface Purchase {
   totalAmount: number;
   remarks?: string;
 }
+
+export type TrashModule =
+  | 'dac'
+  | 'consumer'
+  | 'distributor'
+  | 'purchase'
+  | 'accountEntry'
+  | 'party'
+  | 'item';
+
+export interface TrashEntry {
+  _id: string;
+  module: TrashModule;
+  moduleLabel: string;
+  title: string;
+  subtitle: string;
+  detail: string;
+  amount: number | null;
+  date: string | null;
+  deletedAt: string | null;
+}
+
+export interface TrashResponse {
+  items: TrashEntry[];
+  total: number;
+  counts: Record<TrashModule, number>;
+}

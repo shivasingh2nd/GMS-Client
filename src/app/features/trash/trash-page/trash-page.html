@@ -1,0 +1,201 @@
+<div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+  <div>
+    <p class="gms-page-kicker">Deleted records</p>
+    <p class="mt-1 max-w-xl text-sm text-[var(--gms-muted)]">
+      Everything you deleted across DACs, consumers, purchases, accounts and masters. Deleted
+      records are kept out of reports, lists and duplicate checks. Permanently delete an entry
+      after confirming your password.
+    </p>
+  </div>
+  <p-button
+    label="Refresh"
+    icon="pi pi-refresh"
+    severity="secondary"
+    [outlined]="true"
+    [loading]="trashQuery.isFetching()"
+    (onClick)="refresh()"
+  />
+</div>
+
+<section class="gms-panel mb-5 p-4 md:p-5">
+  <div class="grid gap-4 md:grid-cols-2">
+    <label class="block">
+      <span class="gms-field-label">Module</span>
+      <p-select
+        [ngModel]="filterModule()"
+        (ngModelChange)="filterModule.set($event)"
+        inputId="filterModule"
+        [options]="moduleOptions()"
+        optionLabel="label"
+        optionValue="value"
+        placeholder="All modules"
+        [showClear]="true"
+        appendTo="body"
+        styleClass="w-full gms-select"
+        panelStyleClass="gms-select-panel"
+      />
+    </label>
+    <label class="block">
+      <span class="gms-field-label">Search</span>
+      <input
+        pInputText
+        class="w-full"
+        inputId="filterSearch"
+        [ngModel]="search()"
+        (ngModelChange)="search.set($event || '')"
+        placeholder="Search deleted entries"
+      />
+    </label>
+  </div>
+  <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
+    <p class="text-sm text-[var(--gms-muted)]">
+      {{ rows().length }} of {{ total() }} deleted {{ total() === 1 ? 'entry' : 'entries' }}
+    </p>
+    <p-button
+      label="Clear"
+      icon="pi pi-times"
+      severity="secondary"
+      [outlined]="true"
+      [disabled]="!hasActiveFilters()"
+      (onClick)="clearFilters()"
+    />
+  </div>
+</section>
+
+@if (loadError()) {
+  <div class="gms-panel p-4">
+    <app-query-state
+      [error]="true"
+      errorTitle="Failed to load trash"
+      [errorDetail]="trashQuery.error()?.message || ''"
+      (retry)="retryLoad()"
+    />
+  </div>
+} @else {
+  <div class="gms-table-wrap overflow-x-auto">
+    <p-table
+      [value]="rows()"
+      dataKey="_id"
+      [loading]="loading()"
+      [paginator]="rows().length > 15"
+      [rows]="15"
+      styleClass="p-datatable-sm gms-datatable"
+    >
+      <ng-template #header>
+        <tr>
+          <th style="width: 9rem">Module</th>
+          <th>Entry</th>
+          <th>Details</th>
+          <th class="text-right">Amount</th>
+          <th class="whitespace-nowrap">Entry date</th>
+          <th class="whitespace-nowrap">Deleted on</th>
+          <th style="width: 5rem" class="text-right">Actions</th>
+        </tr>
+      </ng-template>
+      <ng-template #body let-row>
+        <tr>
+          <td><p-tag [value]="row.moduleLabel" severity="secondary" /></td>
+          <td class="font-semibold">{{ row.title }}</td>
+          <td class="text-[var(--gms-muted)]">
+            <p>{{ row.subtitle || '—' }}</p>
+            @if (row.detail) {
+              <p class="text-xs">{{ row.detail }}</p>
+            }
+          </td>
+          <td class="text-right whitespace-nowrap">{{ amountLabel(row) }}</td>
+          <td class="whitespace-nowrap text-[var(--gms-muted)]">
+            {{ row.date ? (row.date | date: 'dd MMM yyyy') : '—' }}
+          </td>
+          <td class="whitespace-nowrap text-[var(--gms-muted)]">
+            {{ row.deletedAt ? (row.deletedAt | date: 'dd MMM yyyy, h:mm a') : '—' }}
+          </td>
+          <td>
+            <div class="flex justify-end">
+              <p-button
+                icon="pi pi-trash"
+                severity="danger"
+                [rounded]="true"
+                [text]="true"
+                [disabled]="purging()"
+                (onClick)="openPurge(row)"
+                ariaLabel="Permanently delete"
+              />
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+      <ng-template #emptymessage>
+        <tr>
+          <td colspan="7">
+            @if (loading()) {
+              <app-query-state [pending]="true" pendingTitle="Loading trash…" />
+            } @else {
+              <div class="gms-empty">
+                <i class="pi pi-trash"></i>
+                @if (hasActiveFilters()) {
+                  <p class="font-medium text-[var(--gms-ink)]">No matching deleted entries</p>
+                  <p class="text-sm">Try clearing or adjusting the filters.</p>
+                } @else {
+                  <p class="font-medium text-[var(--gms-ink)]">Trash is empty</p>
+                  <p class="text-sm">Anything you delete will show up here.</p>
+                }
+              </div>
+            }
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </div>
+}
+
+<p-dialog
+  header="Permanently delete?"
+  [modal]="true"
+  [style]="{ width: 'min(28rem, 94vw)' }"
+  [draggable]="false"
+  [dismissableMask]="!purging()"
+  [closeOnEscape]="!purging()"
+  styleClass="gms-dialog"
+  [visible]="dialogVisible()"
+  (visibleChange)="onDialogVisible($event)"
+>
+  <form class="gms-dialog-body" [formGroup]="form" (ngSubmit)="confirmPurge()">
+    <p class="gms-dialog-lead">
+      @if (pendingEntry(); as entry) {
+        “{{ entry.title }}” will be removed forever from {{ entry.moduleLabel }}. This cannot be
+        undone.
+      } @else {
+        This entry will be removed forever. This cannot be undone.
+      }
+    </p>
+    <label class="block">
+      <span class="gms-field-label">Your password *</span>
+      <p-password
+        formControlName="password"
+        [feedback]="false"
+        [toggleMask]="true"
+        styleClass="w-full"
+        inputStyleClass="w-full"
+        autocomplete="current-password"
+        placeholder="Confirm with your password"
+      />
+    </label>
+    <div class="gms-dialog-actions">
+      <p-button
+        type="button"
+        label="Cancel"
+        severity="secondary"
+        [text]="true"
+        [disabled]="purging()"
+        (onClick)="closeDialog()"
+      />
+      <p-button
+        type="submit"
+        label="Delete forever"
+        icon="pi pi-trash"
+        severity="danger"
+        [loading]="purging()"
+      />
+    </div>
+  </form>
+</p-dialog>
