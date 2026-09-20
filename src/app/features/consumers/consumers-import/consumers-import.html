@@ -1,0 +1,271 @@
+<div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+  <div>
+    <p class="gms-page-kicker">Master data</p>
+    <p class="mt-1 max-w-xl text-sm text-[var(--gms-muted)]">
+      Import a consumer list for one distributor. The file is read in your browser; only the
+      rows you pick are sent.
+    </p>
+  </div>
+  <div class="gms-page-actions">
+    <p-button
+      label="Consumers"
+      icon="pi pi-users"
+      severity="secondary"
+      [outlined]="true"
+      routerLink="/consumers"
+    />
+  </div>
+</div>
+
+<section class="gms-panel mb-5 p-4 md:p-5">
+  <div class="grid gap-4 md:grid-cols-2">
+    <label class="block">
+      <span class="gms-field-label">Consumer distributor *</span>
+      <p-select
+        [ngModel]="distributorId()"
+        (ngModelChange)="distributorId.set($event)"
+        inputId="importDistributor"
+        [options]="distributors()"
+        optionLabel="name"
+        optionValue="_id"
+        placeholder="Select distributor"
+        [filter]="true"
+        filterPlaceholder="Search distributor"
+        appendTo="body"
+        styleClass="w-full gms-select"
+        panelStyleClass="gms-select-panel"
+      />
+    </label>
+    <div class="flex flex-col justify-end gap-2">
+      <span class="gms-field-label">Spreadsheet</span>
+      <div class="flex flex-wrap items-center gap-2">
+        <p-button
+          type="button"
+          [label]="parsing() ? 'Reading…' : 'Upload file'"
+          icon="pi pi-file-import"
+          severity="secondary"
+          [outlined]="true"
+          [loading]="parsing()"
+          [disabled]="parsing() || !distributorId()"
+          (onClick)="openFilePicker()"
+        />
+        @if (fileName()) {
+          <span class="truncate text-sm text-[var(--gms-muted)]">{{ fileName() }}</span>
+          <p-button
+            type="button"
+            label="Start over"
+            icon="pi pi-times"
+            severity="secondary"
+            [text]="true"
+            (onClick)="startOver()"
+          />
+        }
+      </div>
+      <input
+        #fileInput
+        type="file"
+        class="hidden"
+        accept=".csv,.xlsx,.xls"
+        (change)="onFileSelected($event)"
+      />
+    </div>
+  </div>
+  <p class="mt-3 text-sm text-[var(--gms-muted)]">
+    Consumer number, name, father name, phone and address are imported. Serial number, status
+    and Aadhaar columns are ignored.
+  </p>
+</section>
+
+@if (showMapping()) {
+  <section class="gms-panel mb-5 p-4 md:p-5">
+    <p class="text-xs font-semibold tracking-wide text-[var(--gms-teal-deep)] uppercase">
+      Confirm columns
+    </p>
+    @if (unresolvedFields().length) {
+      <p class="mt-1 text-sm text-[var(--gms-muted)]">
+        Some columns did not match by name. Pick the matching column from your sheet, or mark it
+        as missing.
+      </p>
+    } @else {
+      <p class="mt-1 text-sm text-[var(--gms-muted)]">
+        Change any column below if it was matched to the wrong one.
+      </p>
+    }
+
+    <div class="mt-4 grid gap-4">
+      @for (spec of fields; track spec.field) {
+        <div class="grid gap-3 md:grid-cols-[12rem_1fr_auto] md:items-center">
+          <div>
+            <p class="font-medium text-[var(--gms-ink)]">
+              {{ spec.label }}@if (spec.required) {<span> *</span>}
+            </p>
+            @switch (fieldStatus(spec)) {
+              @case ('matched') {
+                <p class="text-xs text-[var(--gms-muted)]">Matched</p>
+              }
+              @case ('missing') {
+                <p class="text-xs text-[var(--gms-muted)]">Marked as missing</p>
+              }
+              @default {
+                <p class="text-xs font-medium text-[#b94a43]">Not found</p>
+              }
+            }
+          </div>
+          <p-select
+            [ngModel]="mappedHeader(spec.field)"
+            (ngModelChange)="setColumn(spec.field, $event)"
+            [options]="headerOptions(spec.field)"
+            [placeholder]="isMarkedMissing(spec.field) ? 'Not in this sheet' : 'Select column'"
+            [showClear]="true"
+            appendTo="body"
+            styleClass="w-full gms-select"
+            panelStyleClass="gms-select-panel"
+          />
+          @if (!spec.required) {
+            <p-button
+              type="button"
+              label="Missing"
+              icon="pi pi-ban"
+              [severity]="isMarkedMissing(spec.field) ? 'warn' : 'secondary'"
+              [outlined]="!isMarkedMissing(spec.field)"
+              (onClick)="markMissing(spec.field)"
+            />
+          } @else {
+            <span class="text-xs text-[var(--gms-muted)]">Required</span>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="mt-4 flex justify-end">
+      <p-button
+        type="button"
+        label="Continue"
+        icon="pi pi-arrow-right"
+        [disabled]="!mappingResolved()"
+        (onClick)="confirmMapping()"
+      />
+    </div>
+  </section>
+}
+
+@if (summary(); as result) {
+  <section class="gms-status gms-status-found mb-5" role="status">
+    <p class="text-xs font-semibold tracking-wide text-[var(--gms-teal-deep)] uppercase">
+      Import finished
+    </p>
+    <p class="mt-1 text-sm text-[var(--gms-ink)]">
+      {{ result.created.length }} imported · {{ result.skipped.length }} skipped ·
+      {{ result.failed.length }} failed
+    </p>
+  </section>
+}
+
+@if (mappingResolved() && rows().length) {
+  <section class="gms-panel mb-5 flex flex-wrap items-center justify-between gap-3 p-4">
+    <p class="text-sm text-[var(--gms-muted)]">
+      {{ readyRows().length }} ready ·
+      {{ selectedReadyRows().length }} selected
+      @if (skippedRowCount()) {
+        · {{ skippedRowCount() }} need attention
+      }
+    </p>
+    <div class="flex flex-wrap gap-2">
+      <p-button
+        type="button"
+        label="Change columns"
+        icon="pi pi-sliders-h"
+        severity="secondary"
+        [outlined]="true"
+        (onClick)="editMapping()"
+      />
+      <p-button
+        type="button"
+        label="Import all ready"
+        icon="pi pi-list-check"
+        severity="secondary"
+        [outlined]="true"
+        [disabled]="!readyRows().length || importing()"
+        (onClick)="importAllReady()"
+      />
+      <p-button
+        type="button"
+        [label]="'Import selected (' + selectedReadyRows().length + ')'"
+        icon="pi pi-check"
+        [loading]="importing()"
+        [disabled]="!selectedReadyRows().length"
+        (onClick)="importSelected()"
+      />
+    </div>
+  </section>
+
+  <div class="gms-table-wrap overflow-x-auto">
+    <p-table
+      [value]="rows()"
+      dataKey="key"
+      [selection]="selected()"
+      (selectionChange)="selected.set($event)"
+      [paginator]="true"
+      [rows]="25"
+      styleClass="p-datatable-sm gms-datatable"
+    >
+      <ng-template #header>
+        <tr>
+          <th style="width: 3rem"><p-table-header-checkbox /></th>
+          <th>Consumer no.</th>
+          <th>Name</th>
+          <th>Father name</th>
+          <th>Phone</th>
+          <th>Address</th>
+          <th style="width: 12rem">Status</th>
+        </tr>
+      </ng-template>
+      <ng-template #body let-row>
+        <tr>
+          <td>
+            <p-table-checkbox [value]="row" [disabled]="row.status !== 'ready'" />
+          </td>
+          <td class="font-semibold whitespace-nowrap">{{ row.consumerNumber || '—' }}</td>
+          <td class="font-medium">{{ row.name || '—' }}</td>
+          <td class="text-[var(--gms-muted)]">{{ row.fatherName || '—' }}</td>
+          <td class="whitespace-nowrap">{{ row.phone || '—' }}</td>
+          <td class="max-w-[16rem] truncate text-[var(--gms-muted)]" [title]="row.address">
+            {{ row.address || '—' }}
+          </td>
+          <td>
+            @if (outcomeFor(row); as outcome) {
+              @switch (outcome.kind) {
+                @case ('created') {
+                  <span class="text-sm font-medium text-[var(--gms-teal-deep)]">
+                    {{ outcome.reason }}
+                  </span>
+                }
+                @case ('failed') {
+                  <span class="text-sm font-medium text-[#b94a43]">{{ outcome.reason }}</span>
+                }
+                @default {
+                  <span class="text-sm text-[var(--gms-muted)]">{{ outcome.reason }}</span>
+                }
+              }
+            } @else if (row.status === 'ready') {
+              <span class="text-sm text-[var(--gms-muted)]">Ready</span>
+            } @else {
+              <span class="text-sm font-medium text-[#b94a43]">{{ row.issue }}</span>
+            }
+          </td>
+        </tr>
+      </ng-template>
+      <ng-template #emptymessage>
+        <tr>
+          <td colspan="7">
+            <div class="gms-empty">
+              <i class="pi pi-file-excel"></i>
+              <p class="font-medium text-[var(--gms-ink)]">No rows in this file</p>
+              <p class="text-sm">Check that the sheet has a header row and data below it.</p>
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </div>
+}

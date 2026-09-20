@@ -80,6 +80,13 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'consumers/import',
+        loadComponent: () =>
+          import('./features/consumers/consumers-import/consumers-import').then(
+            (m) => m.ConsumersImportPage,
+          ),
+      },
+      {
         path: 'trash',
         loadComponent: () =>
           import('./features/trash/trash-page/trash-page').then((m) => m.TrashPage),

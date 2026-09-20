@@ -14,23 +14,26 @@
     >
     <span
       class="gms-step"
-      [class.is-active]="lookupState() === 'missing' || (lookupState() === 'found' && hasIncompleteConsumerFields())"
+      [class.is-active]="
+        lookupState() === 'missing' ||
+        lookupState() === 'other' ||
+        (lookupState() === 'found' && hasIncompleteConsumerFields())
+      "
       [class.is-done]="lookupState() === 'found' && !hasIncompleteConsumerFields()"
       >2 · Consumer</span
     >
-    <span class="gms-step" [class.is-active]="lookupState() !== 'idle'">3 · DAC</span>
+    <span
+      class="gms-step"
+      [class.is-active]="lookupState() === 'found' || lookupState() === 'missing'"
+      >3 · DAC</span
+    >
   </div>
 
   <section class="gms-panel p-5 md:p-6" aria-labelledby="lookup-heading">
-    <div class="flex items-start justify-between gap-3">
-      <div>
-        <h2 id="lookup-heading" class="font-display text-xl tracking-tight text-[var(--gms-ink)]">
-          Consumer lookup
-        </h2>
-        <p class="mt-1 text-sm text-[var(--gms-muted)]">
-          Select the distributor, then upload an HP PAY screenshot or enter the consumer number.
-        </p>
-      </div>
+    <div class="flex items-center justify-between gap-3">
+      <h2 id="lookup-heading" class="font-display text-xl tracking-tight text-[var(--gms-ink)]">
+        Consumer lookup
+      </h2>
       <i class="pi pi-search text-[var(--gms-mint)]" aria-hidden="true"></i>
     </div>
 
@@ -54,6 +57,8 @@
         </label>
         <p-button
           type="button"
+          severity="secondary"
+          [outlined]="true"
           [icon]="
             isDefaultConsumerDistributor(form.controls.distributorId.value)
               ? 'pi pi-bookmark-fill'
@@ -68,10 +73,10 @@
           (onClick)="setDefaultConsumerDistributor()"
           [attr.title]="
             isDefaultConsumerDistributor(form.controls.distributorId.value)
-              ? 'Default consumer distributor'
+              ? 'Clear default consumer distributor'
               : 'Set as default consumer distributor'
           "
-          ariaLabel="Set consumer distributor as default"
+          ariaLabel="Toggle default consumer distributor"
         />
       </div>
 
@@ -101,6 +106,84 @@
         />
       </div>
     </div>
+
+    @if (lookupState() === 'other') {
+      <div class="gms-reveal gms-status gms-status-missing mt-5" role="status">
+        <p class="text-xs font-semibold uppercase tracking-wide text-[var(--gms-teal-deep)]">
+          Same consumer number elsewhere
+        </p>
+        <p class="mt-1 text-sm text-[var(--gms-muted)]">
+          @if (otherMatches().length === 1) {
+            This number already exists with another distributor. Are they the same consumer?
+          } @else {
+            This number exists with more than one distributor. Select which consumer this is, or
+            continue as a new consumer.
+          }
+        </p>
+
+        @if (otherMatches().length > 1) {
+          <label class="mt-4 block">
+            <span class="gms-field-label">Existing consumer</span>
+            <p-select
+              inputId="otherMatch"
+              [options]="otherMatchOptions()"
+              optionLabel="label"
+              optionValue="_id"
+              placeholder="Select consumer"
+              [ngModel]="selectedOtherMatchId()"
+              (ngModelChange)="selectedOtherMatchId.set($event)"
+              [ngModelOptions]="{ standalone: true }"
+              [filter]="true"
+              filterBy="label,consumerNumber,name,distributor"
+              filterPlaceholder="Search number, name or distributor"
+              appendTo="body"
+              styleClass="w-full gms-select"
+              panelStyleClass="gms-select-panel"
+            />
+          </label>
+        }
+
+        @if (selectedOtherMatch(); as match) {
+          <div class="mt-4 rounded-lg border border-[var(--gms-mist-strong)] bg-white/70 px-3 py-3">
+            <p class="font-semibold text-[var(--gms-ink)]">{{ match.name }}</p>
+            <p class="mt-2 text-xs font-semibold uppercase tracking-wide text-[var(--gms-muted)]">
+              Father name
+            </p>
+            <p class="text-sm text-[var(--gms-ink)]">{{ otherMatchFatherName(match) }}</p>
+            <p class="mt-2 text-xs font-semibold uppercase tracking-wide text-[var(--gms-muted)]">
+              Phone
+            </p>
+            <p class="text-sm text-[var(--gms-ink)]">{{ otherMatchPhone(match) }}</p>
+            <p class="mt-2 text-xs font-semibold uppercase tracking-wide text-[var(--gms-muted)]">
+              Address
+            </p>
+            <p class="text-sm text-[var(--gms-ink)]">{{ otherMatchAddress(match) }}</p>
+            <p class="mt-2 text-xs font-semibold uppercase tracking-wide text-[var(--gms-muted)]">
+              Distributor
+            </p>
+            <p class="text-sm text-[var(--gms-ink)]">{{ otherMatchDistributor(match) }}</p>
+          </div>
+        }
+
+        <div class="mt-4 flex flex-wrap gap-2">
+          <p-button
+            type="button"
+            label="Yes, same — switch distributor"
+            icon="pi pi-check"
+            [disabled]="!selectedOtherMatch()"
+            (onClick)="useExistingMatch()"
+          />
+          <p-button
+            type="button"
+            label="No, new consumer"
+            icon="pi pi-plus"
+            severity="secondary"
+            [outlined]="true"
+            (onClick)="proceedAsNewConsumer()"
+          />
+        </div>
+      </div>
+    }
 
     @if (lookupState() === 'found' && lookupResult()?.consumer; as consumer) {
       <div class="gms-reveal gms-status gms-status-found mt-5" role="status">
@@ -191,7 +274,7 @@
     }
   </section>
 
-  @if (lookupState() !== 'idle') {
+  @if (lookupState() === 'found' || lookupState() === 'missing') {
     <section class="gms-reveal gms-panel p-5 md:p-6" aria-labelledby="dac-heading">
       <div class="flex items-start justify-between gap-3">
         <div>
@@ -225,6 +308,8 @@
           </label>
           <p-button
             type="button"
+            severity="secondary"
+            [outlined]="true"
             [icon]="
               isDefaultBookingDistributor(form.controls.bookingDistributorId.value)
                 ? 'pi pi-bookmark-fill'
@@ -239,10 +324,10 @@
             (onClick)="setDefaultBookingDistributor()"
             [attr.title]="
               isDefaultBookingDistributor(form.controls.bookingDistributorId.value)
-                ? 'Default DAC booking distributor'
+                ? 'Clear default DAC booking distributor'
                 : 'Set as default DAC booking distributor'
             "
-            ariaLabel="Set DAC booking distributor as default"
+            ariaLabel="Toggle default DAC booking distributor"
           />
         </div>
 
@@ -273,18 +358,43 @@
             panelStyleClass="gms-select-panel"
           />
         </label>
-        <label class="block">
-          <span class="gms-field-label">Amount *</span>
-          <p-inputnumber
-            formControlName="amount"
-            inputId="amount"
-            mode="currency"
-            currency="INR"
-            locale="en-IN"
-            styleClass="w-full"
-            inputStyleClass="w-full"
+        <div class="gms-field-with-action">
+          <label class="block min-w-0">
+            <span class="gms-field-label">Amount *</span>
+            <p-inputnumber
+              formControlName="amount"
+              inputId="amount"
+              mode="currency"
+              currency="INR"
+              locale="en-IN"
+              styleClass="w-full"
+              inputStyleClass="w-full"
+            />
+          </label>
+          <p-button
+            type="button"
+            severity="secondary"
+            [outlined]="true"
+            [icon]="
+              isDefaultAmount(form.controls.amount.value)
+                ? 'pi pi-bookmark-fill'
+                : 'pi pi-bookmark'
+            "
+            [styleClass]="
+              isDefaultAmount(form.controls.amount.value)
+                ? 'gms-icon-btn is-default'
+                : 'gms-icon-btn'
+            "
+            [disabled]="form.controls.amount.value == null || form.controls.amount.value <= 0"
+            (onClick)="setDefaultAmount()"
+            [attr.title]="
+              isDefaultAmount(form.controls.amount.value)
+                ? 'Clear default DAC amount'
+                : 'Set as default DAC amount'
+            "
+            ariaLabel="Toggle default DAC amount"
           />
-        </label>
+        </div>
         <label class="block">
           <span class="gms-field-label">Interval days *</span>
           <p-inputnumber
@@ -296,7 +406,7 @@
           />
         </label>
 
-        <div class="gms-toggle-row md:col-span-1">
+        <div class="gms-toggle-row">
           <div>
             <p class="gms-field-label !mb-0.5">Delivery</p>
             <p class="text-sm font-medium text-[var(--gms-ink)]">

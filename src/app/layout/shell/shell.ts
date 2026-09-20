@@ -49,6 +49,7 @@ export class ShellLayout {
     if (path.includes('/account-ledger')) return 'Account Ledger';
     if (path.includes('/account-entry')) return 'Account Entry';
     if (path.includes('/distributors')) return 'Distributors';
+    if (path.includes('/consumers/import')) return 'Import Consumers';
     if (path.includes('/consumers')) return 'Consumers';
     if (path.includes('/dac-report')) return 'DAC Report';
     return 'DAC Entry';
@@ -65,6 +66,7 @@ export class ShellLayout {
     if (path.includes('/account-ledger')) return 'Party-wise ledger for the current month';
     if (path.includes('/account-entry')) return 'Record debit or credit';
     if (path.includes('/distributors')) return 'Distributor master';
+    if (path.includes('/consumers/import')) return 'Bulk add consumers from a spreadsheet';
     if (path.includes('/consumers')) return 'Consumer master';
     if (path.includes('/dac-report')) return 'DACs received by date range';
     return 'Book a delivery against a consumer';

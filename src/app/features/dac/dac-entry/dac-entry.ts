@@ -8,7 +8,7 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { startWith } from 'rxjs/operators';
 import { lastValueFrom } from 'rxjs';
@@ -42,12 +42,16 @@ import {
 import { apiErrorMessage } from '../../../core/utils/api-error';
 import { formatCurrency } from '../../../core/utils/account-balance';
 import { formatDisplayDate, toIsoDate } from '../../../core/utils/date';
+import {
+  consumerDistributorLabel,
+  distributorIdFromParty,
+} from '../../../core/utils/distributor';
 import { toastMissingRequired } from '../../../core/utils/form-validation';
 import { HpPayConsumerFields } from '../../../core/utils/hp-pay-profile';
 import { HpPayScreenshotUpload } from '../../../shared/hp-pay-screenshot-upload/hp-pay-screenshot-upload';
 import { toUpperAlpha, UppercaseInputDirective } from '../../../shared/uppercase-input.directive';
 
-type LookupState = 'idle' | 'found' | 'missing';
+type LookupState = 'idle' | 'found' | 'missing' | 'other';
 
 interface DistributorOption {
   _id: string;
@@ -64,6 +68,7 @@ interface IncompleteConsumerFields {
 @Component({
   selector: 'app-dac-entry',
   imports: [
+    FormsModule,
     ReactiveFormsModule,
     Button,
     DatePicker,
@@ -113,6 +118,8 @@ export class DacEntryPage {
   readonly lookupResult = signal<ConsumerLookupResult | null>(null);
   readonly lookingUp = signal(false);
   readonly intervalBlocked = signal(false);
+  readonly otherMatches = signal<Consumer[]>([]);
+  readonly selectedOtherMatchId = signal<string | null>(null);
   readonly incompleteConsumerFields = signal<IncompleteConsumerFields>({
     fatherName: false,
     phone: false,
@@ -161,6 +168,21 @@ export class DacEntryPage {
     return fields.fatherName || fields.phone || fields.address;
   });
 
+  readonly otherMatchOptions = computed(() =>
+    this.otherMatches().map((row) => ({
+      _id: row._id,
+      label: `${row.consumerNumber} · ${row.name} · ${consumerDistributorLabel(row)}`,
+      consumerNumber: row.consumerNumber,
+      name: row.name,
+      distributor: consumerDistributorLabel(row),
+    })),
+  );
+
+  readonly selectedOtherMatch = computed(() => {
+    const id = this.selectedOtherMatchId();
+    return this.otherMatches().find((row) => row._id === id) ?? null;
+  });
+
   readonly form = this.fb.nonNullable.group({
     distributorId: ['', Validators.required],
     bookingDistributorId: ['', Validators.required],
@@ -171,9 +193,9 @@ export class DacEntryPage {
     address: [''],
     dacNumber: ['', Validators.required],
     dacDate: [new Date() as Date, Validators.required],
-    amount: [null as number | null, Validators.required],
+    amount: [this.prefs.defaultAmount(), Validators.required],
     paymentMethod: ['Cash', Validators.required],
-    deliveryDone: [false],
+    deliveryDone: [true],
     intervalDays: [25, [Validators.required, Validators.min(1)]],
     remarks: [''],
   });
@@ -250,9 +272,23 @@ export class DacEntryPage {
     return this.prefs.defaultBookingDistributorId() === id;
   }
 
+  isDefaultAmount(amount: number | null): boolean {
+    const stored = this.prefs.defaultAmount();
+    return stored != null && amount != null && stored === amount;
+  }
+
   setDefaultConsumerDistributor(): void {
     const id = this.form.controls.distributorId.value;
     if (!id) return;
+    if (this.isDefaultConsumerDistributor(id)) {
+      this.prefs.setDefaultConsumerDistributor(null);
+      this.messages.add({
+        severity: 'success',
+        summary: 'Default cleared',
+        detail: 'Consumer distributor default removed',
+      });
+      return;
+    }
     this.prefs.setDefaultConsumerDistributor(id);
     this.messages.add({
       severity: 'success',
@@ -264,11 +300,47 @@ export class DacEntryPage {
   setDefaultBookingDistributor(): void {
     const id = this.form.controls.bookingDistributorId.value;
     if (!id) return;
+    if (this.isDefaultBookingDistributor(id)) {
+      this.prefs.setDefaultBookingDistributor(null);
+      this.messages.add({
+        severity: 'success',
+        summary: 'Default cleared',
+        detail: 'DAC booking distributor default removed',
+      });
+      return;
+    }
     this.prefs.setDefaultBookingDistributor(id);
     this.messages.add({
       severity: 'success',
       summary: 'Default saved',
       detail: 'DAC booking distributor set as default',
+    });
+  }
+
+  setDefaultAmount(): void {
+    const amount = this.form.controls.amount.value;
+    if (amount == null || !Number.isFinite(amount) || amount <= 0) {
+      this.messages.add({
+        severity: 'warn',
+        summary: 'Enter an amount',
+        detail: 'Type the amount first, then save it as default.',
+      });
+      return;
+    }
+    if (this.isDefaultAmount(amount)) {
+      this.prefs.setDefaultAmount(null);
+      this.messages.add({
+        severity: 'success',
+        summary: 'Default cleared',
+        detail: 'DAC amount default removed',
+      });
+      return;
+    }
+    this.prefs.setDefaultAmount(amount);
+    this.messages.add({
+      severity: 'success',
+      summary: 'Default saved',
+      detail: 'DAC amount set as default',
     });
   }
 
@@ -305,11 +377,28 @@ export class DacEntryPage {
         });
         this.applyPendingHpPayFields();
         if (result.found && result.consumer) {
+          this.otherMatches.set([]);
+          this.selectedOtherMatchId.set(null);
           this.lookupState.set('found');
           this.form.controls.consumerName.clearValidators();
           this.setIncompleteConsumerFields(result.consumer);
           this.applyIntervalGate(result);
+        } else if (result.otherMatches?.length) {
+          this.otherMatches.set(result.otherMatches);
+          this.selectedOtherMatchId.set(
+            result.otherMatches.length === 1 ? result.otherMatches[0]._id : null,
+          );
+          this.lookupState.set('other');
+          this.intervalBlocked.set(false);
+          this.incompleteConsumerFields.set({
+            fatherName: false,
+            phone: false,
+            address: false,
+          });
+          this.form.controls.consumerName.clearValidators();
         } else {
+          this.otherMatches.set([]);
+          this.selectedOtherMatchId.set(null);
           this.lookupState.set('missing');
           this.intervalBlocked.set(false);
           this.incompleteConsumerFields.set({
@@ -326,7 +415,11 @@ export class DacEntryPage {
               ? this.hasIncompleteConsumerFields()
                 ? this.firstIncompleteFieldId()
                 : 'dacNumber'
-              : 'consumerName',
+              : result.otherMatches?.length
+                ? result.otherMatches.length > 1
+                  ? 'otherMatch'
+                  : 'useExistingMatch'
+                : 'consumerName',
           );
           el?.focus();
         });
@@ -338,11 +431,14 @@ export class DacEntryPage {
   }
 
   submit(): void {
-    if (this.lookupState() === 'idle') {
+    if (this.lookupState() === 'idle' || this.lookupState() === 'other') {
       this.messages.add({
         severity: 'warn',
         summary: 'Lookup required',
-        detail: 'Look up the consumer number before saving a DAC',
+        detail:
+          this.lookupState() === 'other'
+            ? 'Confirm whether this is an existing consumer or a new one'
+            : 'Look up the consumer number before saving a DAC',
       });
       return;
     }
@@ -379,6 +475,58 @@ export class DacEntryPage {
     };
 
     this.createMutation.mutate(payload);
+  }
+
+  useExistingMatch(): void {
+    const match = this.selectedOtherMatch();
+    const distId = distributorIdFromParty(match?.distributor);
+    if (!match || !distId) {
+      this.messages.add({
+        severity: 'warn',
+        summary: 'Select consumer',
+        detail: 'Choose which existing consumer this is',
+      });
+      return;
+    }
+
+    this.form.controls.distributorId.setValue(distId, { emitEvent: false });
+    this.messages.add({
+      severity: 'success',
+      summary: 'Distributor switched',
+      detail: 'Using the existing consumer on that distributor',
+    });
+    this.lookup();
+  }
+
+  proceedAsNewConsumer(): void {
+    this.otherMatches.set([]);
+    this.selectedOtherMatchId.set(null);
+    this.lookupState.set('missing');
+    this.intervalBlocked.set(false);
+    this.incompleteConsumerFields.set({
+      fatherName: true,
+      phone: true,
+      address: true,
+    });
+    this.form.controls.consumerName.setValidators([Validators.required]);
+    this.form.controls.consumerName.updateValueAndValidity();
+    queueMicrotask(() => document.getElementById('consumerName')?.focus());
+  }
+
+  otherMatchPhone(consumer: Consumer | null): string {
+    return consumer?.phone?.trim() || 'No phone on record';
+  }
+
+  otherMatchFatherName(consumer: Consumer | null): string {
+    return consumer?.fatherName?.trim() || 'No father name on record';
+  }
+
+  otherMatchAddress(consumer: Consumer | null): string {
+    return consumer?.address?.trim() || 'No address on record';
+  }
+
+  otherMatchDistributor(consumer: Consumer | null): string {
+    return consumer ? consumerDistributorLabel(consumer) : '—';
   }
 
   consumerSummary(consumer: Consumer | null): string {
@@ -449,6 +597,8 @@ export class DacEntryPage {
     this.lookupState.set('idle');
     this.lookupResult.set(null);
     this.intervalBlocked.set(false);
+    this.otherMatches.set([]);
+    this.selectedOtherMatchId.set(null);
     this.incompleteConsumerFields.set({
       fatherName: false,
       phone: false,
@@ -557,9 +707,9 @@ export class DacEntryPage {
       address: '',
       dacNumber: '',
       dacDate: new Date(),
-      amount: null,
+      amount: this.prefs.defaultAmount(),
       paymentMethod: 'Cash',
-      deliveryDone: false,
+      deliveryDone: true,
       intervalDays: 25,
       remarks: '',
     });

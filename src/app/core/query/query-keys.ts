@@ -3,6 +3,8 @@ export type DacListFilters = {
   to?: string;
   distributor?: string;
   consumerNumber?: string;
+  consumerName?: string;
+  consumerDistributor?: string;
   limit?: number;
 };
 
@@ -31,11 +33,16 @@ export type ConsumerListFilters = {
   consumerNumber?: string;
   phone?: string;
   name?: string;
+  duplicates?: boolean;
   page?: number;
   limit?: number;
 };
 
 export const queryKeys = {
+  dashboard: {
+    all: ['dashboard'] as const,
+    stats: (date: string) => ['dashboard', 'stats', date] as const,
+  },
   distributors: {
     all: ['distributors'] as const,
     list: (company?: string) => ['distributors', company ?? 'all'] as const,

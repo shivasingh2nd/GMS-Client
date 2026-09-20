@@ -34,7 +34,7 @@
 </div>
 
 <section class="gms-panel mb-5 p-4 md:p-5">
-  <div class="grid gap-4 md:grid-cols-3">
+  <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
     <label class="block">
       <span class="gms-field-label">From</span>
       <p-datepicker
@@ -76,6 +76,47 @@
         panelStyleClass="gms-select-panel"
       />
     </label>
+    <label class="block">
+      <span class="gms-field-label">Consumer no.</span>
+      <input
+        pInputText
+        class="w-full"
+        inputId="reportConsumerNumber"
+        [(ngModel)]="consumerNumberFilter"
+        placeholder="Search number"
+        gmsUppercase
+        (keydown.enter)="search()"
+      />
+    </label>
+    <label class="block">
+      <span class="gms-field-label">Name</span>
+      <input
+        pInputText
+        class="w-full"
+        inputId="reportConsumerName"
+        [(ngModel)]="consumerNameFilter"
+        placeholder="Search name"
+        gmsUppercase
+        (keydown.enter)="search()"
+      />
+    </label>
+    <label class="block">
+      <span class="gms-field-label">Consumer distributor</span>
+      <p-select
+        [(ngModel)]="consumerDistributorId"
+        inputId="reportConsumerDistributor"
+        [options]="distributorOptions()"
+        optionLabel="label"
+        optionValue="_id"
+        placeholder="All distributors"
+        [filter]="true"
+        filterPlaceholder="Search distributor"
+        [showClear]="true"
+        appendTo="body"
+        styleClass="w-full gms-select"
+        panelStyleClass="gms-select-panel"
+      />
+    </label>
   </div>
 </section>
 
@@ -100,8 +141,8 @@
   <p-table
     [value]="rows()"
     [loading]="loading()"
-    [paginator]="rows().length > 10"
-    [rows]="10"
+    [paginator]="rows().length > 25"
+    [rows]="25"
     styleClass="p-datatable-sm gms-datatable"
   >
     <ng-template #header>
@@ -111,6 +152,7 @@
         <th>DAC no.</th>
         <th>Consumer no.</th>
         <th>Name</th>
+        <th>Consumer dist.</th>
         <th>Booking dist.</th>
         <th>Payment</th>
         <th class="text-right">Amount</th>
@@ -125,8 +167,21 @@
           {{ formatDate(nextDate(row)) }}
         </td>
         <td class="font-semibold">{{ row.dacNumber }}</td>
-        <td class="font-semibold whitespace-nowrap">{{ consumerNumber(row) }}</td>
-        <td class="font-medium">{{ consumerName(row) }}</td>
+        <td
+          class="font-semibold whitespace-nowrap"
+          [class.gms-deleted-consumer]="isConsumerDeleted(row)"
+        >
+          {{ consumerNumber(row) }}
+        </td>
+        <td class="font-medium" [class.gms-deleted-consumer]="isConsumerDeleted(row)">
+          {{ consumerName(row) }}
+        </td>
+        <td
+          class="text-[var(--gms-muted)]"
+          [class.gms-deleted-consumer]="isConsumerDeleted(row)"
+        >
+          {{ consumerDistributor(row) }}
+        </td>
         <td class="text-[var(--gms-muted)]">{{ distributorLabel(row) }}</td>
         <td>{{ row.paymentMethod }}</td>
         <td class="text-right font-semibold">{{ formatAmount(row.amount) }}</td>
@@ -160,11 +215,11 @@
     </ng-template>
     <ng-template #emptymessage>
       <tr>
-        <td colspan="10">
+        <td colspan="11">
           <div class="gms-empty">
             <i class="pi pi-chart-bar"></i>
             <p class="font-medium text-[var(--gms-ink)]">No DACs in this range</p>
-            <p class="text-sm">Try another date range or clear the distributor filter.</p>
+            <p class="text-sm">Try another date range or clear the filters.</p>
           </div>
         </td>
       </tr>
@@ -186,8 +241,38 @@
 >
   <form class="gms-dialog-body" [formGroup]="form" (ngSubmit)="save()">
     <p class="gms-dialog-lead">
-      Editing DAC for {{ editingConsumerLabel() || 'consumer' }}. Soft-delete hides it from reports.
+      Change the consumer if this DAC was saved against the wrong one.
     </p>
+    <label class="block">
+      <span class="gms-field-label">Consumer *</span>
+      <p-select
+        formControlName="consumerId"
+        inputId="editConsumer"
+        [options]="consumerOptions()"
+        optionLabel="label"
+        optionValue="_id"
+        placeholder="Select consumer"
+        [filter]="true"
+        filterBy="label,consumerNumber,name,distributor"
+        filterPlaceholder="Search number, name or distributor"
+        appendTo="body"
+        styleClass="w-full gms-select"
+        panelStyleClass="gms-select-panel"
+        [loading]="consumersQuery.isPending() && !consumersQuery.data()"
+      >
+        <ng-template #item let-option>
+          <span [class.gms-deleted-consumer]="option.isDeleted">{{ option.label }}</span>
+        </ng-template>
+        <ng-template #selectedItem let-option>
+          <span [class.gms-deleted-consumer]="option.isDeleted">{{ option.label }}</span>
+        </ng-template>
+      </p-select>
+      @if (isSelectedConsumerDeleted()) {
+        <p class="mt-1 text-sm text-[#b94a43]" role="alert">
+          This consumer has been deleted. Select another consumer.
+        </p>
+      }
+    </label>
     <label class="block">
       <span class="gms-field-label">Booking distributor *</span>
       <p-select

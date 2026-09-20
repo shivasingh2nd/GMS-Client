@@ -22,6 +22,8 @@ export class DacService {
     to?: string;
     distributor?: string;
     consumerNumber?: string;
+    consumerName?: string;
+    consumerDistributor?: string;
     limit?: number;
   }) {
     let params = new HttpParams();
@@ -29,6 +31,10 @@ export class DacService {
     if (filters?.to) params = params.set('to', filters.to);
     if (filters?.distributor) params = params.set('distributor', filters.distributor);
     if (filters?.consumerNumber) params = params.set('consumerNumber', filters.consumerNumber);
+    if (filters?.consumerName) params = params.set('consumerName', filters.consumerName);
+    if (filters?.consumerDistributor) {
+      params = params.set('consumerDistributor', filters.consumerDistributor);
+    }
     if (filters?.limit) params = params.set('limit', String(filters.limit));
     return this.http.get<Dac[]>(this.base, { params });
   }

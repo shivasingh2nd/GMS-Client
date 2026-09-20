@@ -13,14 +13,8 @@ import { recognizeImageText } from '../../core/utils/ocr-image';
   imports: [Button],
   template: `
     <div class="rounded-lg border border-dashed border-[var(--gms-line)] bg-[var(--gms-surface-soft,#f8faf9)] px-3 py-3">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div class="min-w-0 flex-1">
-          <p class="text-sm font-medium text-[var(--gms-ink)]">HP PAY screenshot</p>
-          <p class="mt-0.5 text-xs leading-snug text-[var(--gms-muted)]">
-            Upload a Customer Profile screenshot to prefill name, number, phone, and address.
-            Distributor and father name stay manual.
-          </p>
-        </div>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm font-medium text-[var(--gms-ink)]">HP PAY screenshot</p>
         <p-button
           type="button"
           [label]="ocrBusy() ? 'Reading…' : 'Upload screenshot'"

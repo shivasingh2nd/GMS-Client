@@ -4,6 +4,7 @@ import { map } from 'rxjs/operators';
 import { environment } from '../../../../environments/environment';
 import {
   Consumer,
+  ConsumerImportResult,
   ConsumerListResponse,
   ConsumerLookupResult,
 } from '../../models/gms.models';
@@ -45,6 +46,7 @@ export class ConsumerService {
     }
     if (filters?.phone) params = params.set('phone', filters.phone);
     if (filters?.name) params = params.set('name', filters.name);
+    if (filters?.duplicates) params = params.set('duplicates', 'true');
     if (filters?.page != null) params = params.set('page', String(filters.page));
     if (filters?.limit != null) params = params.set('limit', String(filters.limit));
     return this.http
@@ -68,6 +70,19 @@ export class ConsumerService {
     address?: string;
   }) {
     return this.http.post<Consumer>(this.base, payload);
+  }
+
+  importBatch(payload: {
+    distributor: string;
+    consumers: {
+      consumerNumber: string;
+      name: string;
+      fatherName?: string;
+      phone?: string;
+      address?: string;
+    }[];
+  }) {
+    return this.http.post<ConsumerImportResult>(`${this.base}/import`, payload);
   }
 
   update(

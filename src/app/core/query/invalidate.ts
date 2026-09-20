@@ -6,12 +6,18 @@ function trash(client: QueryClient): Promise<void> {
   return client.invalidateQueries({ queryKey: queryKeys.trash.all });
 }
 
+/** Dashboard counts consumers and today's DACs. */
+function dashboard(client: QueryClient): Promise<void> {
+  return client.invalidateQueries({ queryKey: queryKeys.dashboard.all });
+}
+
 /** Prefix-invalidate helpers used by mutations. */
 export const invalidateAfter = {
   dac(client: QueryClient): Promise<void> {
     return Promise.all([
       client.invalidateQueries({ queryKey: queryKeys.dacs.all }),
       client.invalidateQueries({ queryKey: queryKeys.consumers.all }),
+      dashboard(client),
       trash(client),
     ]).then(() => undefined);
   },
@@ -61,6 +67,7 @@ export const invalidateAfter = {
   consumer(client: QueryClient): Promise<void> {
     return Promise.all([
       client.invalidateQueries({ queryKey: queryKeys.consumers.all }),
+      dashboard(client),
       trash(client),
     ]).then(() => undefined);
   },

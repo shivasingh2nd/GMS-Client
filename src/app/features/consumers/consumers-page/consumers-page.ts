@@ -65,6 +65,7 @@ export class ConsumersPage {
   readonly filterConsumerNumber = signal('');
   readonly filterPhone = signal('');
   readonly filterName = signal('');
+  readonly filterDuplicates = signal(false);
   readonly page = signal(1);
   readonly pageSize = PAGE_SIZE;
 
@@ -97,8 +98,9 @@ export class ConsumersPage {
   readonly loadError = computed(() => this.consumersQuery.isError());
   readonly hasActiveFilters = computed(() => {
     const f = this.appliedFilters();
-    return !!(f.distributor || f.consumerNumber || f.phone || f.name);
+    return !!(f.distributor || f.consumerNumber || f.phone || f.name || f.duplicates);
   });
+  readonly showingDuplicates = computed(() => !!this.appliedFilters().duplicates);
 
   readonly dialogVisible = signal(false);
   readonly editingId = signal<string | null>(null);
@@ -164,10 +166,13 @@ export class ConsumersPage {
   constructor() {
     toObservable(
       computed(() => ({
-        distributor: this.filterDistributorId() || undefined,
+        distributor: this.filterDuplicates()
+          ? undefined
+          : this.filterDistributorId() || undefined,
         consumerNumber: this.filterConsumerNumber().trim() || undefined,
-        phone: this.filterPhone().trim() || undefined,
-        name: this.filterName().trim() || undefined,
+        phone: this.filterDuplicates() ? undefined : this.filterPhone().trim() || undefined,
+        name: this.filterDuplicates() ? undefined : this.filterName().trim() || undefined,
+        duplicates: this.filterDuplicates() || undefined,
       })),
     )
       .pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef))
@@ -212,6 +217,16 @@ export class ConsumersPage {
     this.filterConsumerNumber.set('');
     this.filterPhone.set('');
     this.filterName.set('');
+    this.filterDuplicates.set(false);
+  }
+
+  toggleDuplicates(): void {
+    this.filterDuplicates.update((value) => !value);
+    if (this.filterDuplicates()) {
+      this.filterDistributorId.set(null);
+      this.filterPhone.set('');
+      this.filterName.set('');
+    }
   }
 
   openCreate(): void {
@@ -302,6 +317,7 @@ export class ConsumersPage {
           consumerNumber: filters.consumerNumber,
           phone: filters.phone,
           name: filters.name,
+          duplicates: filters.duplicates,
           page: 1,
           limit: 5000,
         }),

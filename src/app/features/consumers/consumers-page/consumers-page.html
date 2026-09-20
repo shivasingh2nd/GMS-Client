@@ -22,6 +22,13 @@
       [disabled]="!totalRecords()"
       (onClick)="exportPdf()"
     />
+    <p-button
+      label="Import"
+      icon="pi pi-file-import"
+      severity="secondary"
+      [outlined]="true"
+      routerLink="/consumers/import"
+    />
     <p-button label="Add consumer" icon="pi pi-plus" (onClick)="openCreate()" />
   </div>
 </div>
@@ -38,6 +45,7 @@
         optionLabel="name"
         optionValue="_id"
         placeholder="All distributors"
+        [disabled]="filterDuplicates()"
         [filter]="true"
         filterPlaceholder="Search distributor"
         [showClear]="true"
@@ -68,6 +76,7 @@
         (ngModelChange)="filterPhone.set(($event || '').toLocaleUpperCase('en-IN'))"
         placeholder="Search phone"
         gmsUppercase
+        [disabled]="filterDuplicates()"
       />
     </label>
     <label class="block">
@@ -80,10 +89,18 @@
         (ngModelChange)="filterName.set(($event || '').toLocaleUpperCase('en-IN'))"
         placeholder="Search name"
         gmsUppercase
+        [disabled]="filterDuplicates()"
       />
     </label>
   </div>
   <div class="mt-4 flex flex-wrap justify-end gap-2">
+    <p-button
+      label="Duplicates"
+      icon="pi pi-copy"
+      [severity]="filterDuplicates() ? 'warn' : 'secondary'"
+      [outlined]="!filterDuplicates()"
+      (onClick)="toggleDuplicates()"
+    />
     <p-button
       label="Clear"
       icon="pi pi-times"
@@ -92,6 +109,11 @@
       (onClick)="clearFilters()"
     />
   </div>
+  @if (filterDuplicates()) {
+    <p class="mt-3 text-sm text-[var(--gms-muted)]">
+      Showing consumer numbers that appear more than once, across all distributors.
+    </p>
+  }
 </section>
 
 @if (loadError()) {
@@ -115,6 +137,8 @@
       [totalRecords]="totalRecords()"
       [first]="(page() - 1) * pageSize"
       (onLazyLoad)="onLazyLoad($event)"
+      [rowGroupMode]="showingDuplicates() ? 'subheader' : undefined"
+      [groupRowsBy]="showingDuplicates() ? 'consumerNumber' : undefined"
       styleClass="p-datatable-sm gms-datatable"
     >
       <ng-template #header>
@@ -126,6 +150,18 @@
           <th>Phone</th>
           <th>Address</th>
           <th style="width: 9rem" class="text-right">Actions</th>
+        </tr>
+      </ng-template>
+      <ng-template #groupheader let-row>
+        <tr>
+          <td colspan="7" class="font-semibold text-[var(--gms-teal-deep)]">
+            {{ row.consumerNumber }}
+            @if (row.duplicateCount) {
+              <span class="ml-2 text-xs font-medium text-[var(--gms-muted)]">
+                {{ row.duplicateCount }} copies
+              </span>
+            }
+          </td>
         </tr>
       </ng-template>
       <ng-template #body let-row>
@@ -146,7 +182,7 @@
                 [rounded]="true"
                 [text]="true"
                 [routerLink]="['/dac-report']"
-                [queryParams]="{ distributor: distributorId(row), consumerNumber: row.consumerNumber }"
+                [queryParams]="{ consumerDistributor: distributorId(row), consumerNumber: row.consumerNumber }"
                 ariaLabel="View DACs"
               />
               <p-button
@@ -177,7 +213,10 @@
             } @else {
               <div class="gms-empty">
                 <i class="pi pi-users"></i>
-                @if (hasActiveFilters()) {
+                @if (showingDuplicates()) {
+                  <p class="font-medium text-[var(--gms-ink)]">No duplicate consumer numbers</p>
+                  <p class="text-sm">Every consumer number appears only once.</p>
+                } @else if (hasActiveFilters()) {
                   <p class="font-medium text-[var(--gms-ink)]">No matching consumers</p>
                   <p class="text-sm">Try clearing or adjusting the filters.</p>
                 } @else {

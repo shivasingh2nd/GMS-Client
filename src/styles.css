@@ -169,6 +169,10 @@ body {
   padding: 0.65rem 0.85rem;
 }
 
+.gms-deleted-consumer {
+  color: #b94a43 !important;
+}
+
 .gms-chip {
   display: inline-flex;
   align-items: center;
@@ -630,8 +634,44 @@ textarea.p-textarea {
   background: #f3f7f6;
 }
 
-.gms-toggle-row .p-toggleswitch {
+.gms-toggle-row .p-toggleswitch,
+.gms-toggle-row .p-checkbox {
   flex-shrink: 0;
+}
+
+.p-checkbox {
+  --p-checkbox-width: 1.2rem;
+  --p-checkbox-height: 1.2rem;
+  --p-checkbox-border-color: #5f7c79;
+  --p-checkbox-hover-border-color: var(--gms-teal);
+  --p-checkbox-checked-border-color: var(--gms-teal);
+  --p-checkbox-checked-hover-border-color: var(--gms-teal-deep);
+  --p-checkbox-background: #fff;
+  --p-checkbox-hover-background: #fff;
+  --p-checkbox-checked-background: var(--gms-teal);
+  --p-checkbox-checked-hover-background: var(--gms-teal-deep);
+  --p-checkbox-icon-checked-color: #fff;
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.p-checkbox .p-checkbox-box {
+  width: 1.2rem;
+  height: 1.2rem;
+  border: 2px solid #5f7c79;
+  border-radius: 0.28rem;
+  background: #fff;
+  box-shadow: none;
+}
+
+.p-checkbox:not(.p-disabled):hover .p-checkbox-box {
+  border-color: var(--gms-teal);
+}
+
+.p-checkbox.p-checkbox-checked .p-checkbox-box,
+.p-checkbox-checked .p-checkbox-box {
+  border-color: var(--gms-teal);
+  background: var(--gms-teal);
 }
 
 /* Toggle — keep PrimeNG slide; only tune size tokens + colors */
@@ -890,9 +930,9 @@ input.p-inputtext:focus-visible,
 
 .gms-icon-btn.is-default.p-button,
 .gms-icon-btn.is-default.p-button:not(.p-disabled):hover {
-  background: #eef6f5 !important;
-  border-color: #8eb8b5 !important;
-  color: var(--gms-teal) !important;
+  background: #fff !important;
+  border-color: #c5d4d2 !important;
+  color: var(--gms-teal-deep) !important;
 }
 
 .gms-page-actions {

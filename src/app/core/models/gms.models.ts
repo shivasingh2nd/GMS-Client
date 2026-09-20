@@ -32,6 +32,8 @@ export interface Consumer {
   phone?: string;
   address?: string;
   distributor: Distributor | string;
+  isDeleted?: boolean;
+  duplicateCount?: number;
 }
 
 export interface ConsumerListResponse {
@@ -59,6 +61,24 @@ export interface ConsumerLookupResult {
   consumer: Consumer | null;
   lastDac: Dac | null;
   nextEligibleDate: string | null;
+  otherMatches?: Consumer[];
+}
+
+export interface DashboardStats {
+  consumers: number;
+  dacsToday: number;
+  date: string;
+}
+
+export interface ConsumerImportOutcome {
+  consumerNumber: string;
+  reason: string;
+}
+
+export interface ConsumerImportResult {
+  created: string[];
+  skipped: ConsumerImportOutcome[];
+  failed: ConsumerImportOutcome[];
 }
 
 export interface CreateDacPayload {
@@ -94,6 +114,7 @@ export interface UpdateDacPayload {
   intervalDays?: number;
   remarks?: string;
   bookingDistributorId?: string;
+  consumerId?: string;
 }
 
 export interface PurchaseLinePayload {

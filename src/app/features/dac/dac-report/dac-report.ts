@@ -13,7 +13,8 @@ import { Tag } from 'primeng/tag';
 import { Textarea } from 'primeng/textarea';
 import { Checkbox } from 'primeng/checkbox';
 import { lastValueFrom } from 'rxjs';
-import { Dac } from '../../../core/models/gms.models';
+import { Consumer, Dac, UpdateDacPayload } from '../../../core/models/gms.models';
+import { ConsumerService } from '../../../core/services/api/consumer.service';
 import { DacService } from '../../../core/services/api/dac.service';
 import { DistributorService } from '../../../core/services/api/distributor.service';
 import {
@@ -25,11 +26,17 @@ import {
   STALE,
 } from '../../../core/query';
 import { apiErrorMessage } from '../../../core/utils/api-error';
-import { dacBookingLabel, distributorOptionLabel } from '../../../core/utils/distributor';
+import {
+  consumerDistributorLabel,
+  dacBookingLabel,
+  distributorOptionLabel,
+} from '../../../core/utils/distributor';
 import { formatDisplayDate, toIsoDate } from '../../../core/utils/date';
 import { downloadCsv, downloadPdf } from '../../../core/utils/export-report';
 import { toastMissingRequired } from '../../../core/utils/form-validation';
 import { toUpperAlpha, UppercaseInputDirective } from '../../../shared/uppercase-input.directive';
+
+const EDIT_CONSUMER_LIST = { page: 1, limit: 5000 };
 
 @Component({
   selector: 'app-dac-report',
@@ -52,6 +59,7 @@ import { toUpperAlpha, UppercaseInputDirective } from '../../../shared/uppercase
 })
 export class DacReportPage {
   private readonly dacsApi = inject(DacService);
+  private readonly consumersApi = inject(ConsumerService);
   private readonly distributorsApi = inject(DistributorService);
   private readonly route = inject(ActivatedRoute);
   private readonly fb = inject(FormBuilder);
@@ -61,19 +69,23 @@ export class DacReportPage {
 
   readonly dialogVisible = signal(false);
   readonly editingId = signal<string | null>(null);
-  readonly editingConsumerLabel = signal('');
+  readonly editingConsumer = signal<Consumer | null>(null);
 
   readonly paymentMethods = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Other'];
 
   fromDate: Date = this.startOfToday();
   toDate: Date = this.startOfToday();
   distributorId: string | null = null;
-  consumerNumberFilter: string | null = null;
+  consumerDistributorId: string | null = null;
+  consumerNumberFilter = '';
+  consumerNameFilter = '';
 
   private readonly fromFilter = signal('');
   private readonly toFilter = signal('');
   private readonly distributorFilter = signal<string | undefined>(undefined);
+  private readonly consumerDistributorFilter = signal<string | undefined>(undefined);
   private readonly consumerNumberQueryFilter = signal<string | undefined>(undefined);
+  private readonly consumerNameQueryFilter = signal<string | undefined>(undefined);
   private readonly searched = signal(false);
 
   readonly distributorsQuery = injectQuery(() => ({
@@ -82,12 +94,21 @@ export class DacReportPage {
     staleTime: STALE.distributors,
   }));
 
+  readonly consumersQuery = injectQuery(() => ({
+    queryKey: queryKeys.consumers.list(EDIT_CONSUMER_LIST),
+    queryFn: () => lastValueFrom(this.consumersApi.list(EDIT_CONSUMER_LIST)),
+    staleTime: STALE.consumers,
+    enabled: this.dialogVisible(),
+  }));
+
   readonly dacsQuery = injectQuery(() => {
     const filters = {
       from: this.fromFilter(),
       to: this.toFilter(),
       distributor: this.distributorFilter(),
+      consumerDistributor: this.consumerDistributorFilter(),
       consumerNumber: this.consumerNumberQueryFilter(),
+      consumerName: this.consumerNameQueryFilter(),
     };
     return {
       queryKey: queryKeys.dacs.list(filters),
@@ -103,12 +124,28 @@ export class DacReportPage {
       label: distributorOptionLabel(row),
     })),
   );
+  readonly consumerOptions = computed(() => {
+    const items = [...(this.consumersQuery.data()?.items ?? [])];
+    const current = this.editingConsumer();
+    if (current && !items.some((row) => row._id === current._id)) {
+      items.unshift(current);
+    }
+    return items.map((row) => ({
+      _id: row._id,
+      label: `${row.consumerNumber} · ${row.name} · ${consumerDistributorLabel(row)}`,
+      consumerNumber: row.consumerNumber,
+      name: row.name,
+      distributor: consumerDistributorLabel(row),
+      isDeleted: row.isDeleted === true,
+    }));
+  });
   readonly rows = computed(() => this.dacsQuery.data() ?? []);
   readonly loading = computed(
     () => this.searched() && this.dacsQuery.isPending() && !this.dacsQuery.data(),
   );
 
   readonly form = this.fb.nonNullable.group({
+    consumerId: ['', Validators.required],
     bookingDistributorId: ['', Validators.required],
     dacNumber: ['', Validators.required],
     dacDate: [new Date() as Date, Validators.required],
@@ -120,19 +157,8 @@ export class DacReportPage {
   });
 
   readonly updateMutation = injectMutation(() => ({
-    mutationFn: (input: {
-      id: string;
-      payload: {
-        bookingDistributorId: string;
-        dacNumber: string;
-        dacDate: string;
-        amount: number;
-        paymentMethod: string;
-        deliveryDone: boolean;
-        intervalDays: number;
-        remarks?: string;
-      };
-    }) => lastValueFrom(this.dacsApi.update(input.id, input.payload)),
+    mutationFn: (input: { id: string; payload: UpdateDacPayload }) =>
+      lastValueFrom(this.dacsApi.update(input.id, input.payload)),
     onSuccess: async () => {
       await invalidateAfter.dac(this.queryClient);
       this.dialogVisible.set(false);
@@ -174,10 +200,14 @@ export class DacReportPage {
 
   constructor() {
     const qp = this.route.snapshot.queryParamMap;
-    const distributor = qp.get('distributor');
+    const bookingDistributor = qp.get('distributor');
+    const consumerDistributor = qp.get('consumerDistributor');
     const consumerNumber = qp.get('consumerNumber');
-    if (distributor) this.distributorId = distributor;
+    const consumerName = qp.get('consumerName');
+    if (bookingDistributor) this.distributorId = bookingDistributor;
+    if (consumerDistributor) this.consumerDistributorId = consumerDistributor;
     if (consumerNumber) this.consumerNumberFilter = consumerNumber;
+    if (consumerName) this.consumerNameFilter = consumerName;
     this.search();
   }
 
@@ -203,7 +233,9 @@ export class DacReportPage {
     this.fromFilter.set(toIsoDate(this.fromDate));
     this.toFilter.set(toIsoDate(this.toDate));
     this.distributorFilter.set(this.distributorId || undefined);
-    this.consumerNumberQueryFilter.set(this.consumerNumberFilter || undefined);
+    this.consumerDistributorFilter.set(this.consumerDistributorId || undefined);
+    this.consumerNumberQueryFilter.set(this.consumerNumberFilter.trim() || undefined);
+    this.consumerNameQueryFilter.set(this.consumerNameFilter.trim() || undefined);
     this.searched.set(true);
   }
 
@@ -211,14 +243,19 @@ export class DacReportPage {
     this.fromDate = this.startOfToday();
     this.toDate = this.startOfToday();
     this.distributorId = null;
-    this.consumerNumberFilter = null;
+    this.consumerDistributorId = null;
+    this.consumerNumberFilter = '';
+    this.consumerNameFilter = '';
     this.search();
   }
 
   openEdit(row: Dac): void {
     this.editingId.set(row._id);
-    this.editingConsumerLabel.set(this.consumerLabel(row));
+    this.editingConsumer.set(
+      typeof row.consumer === 'object' && row.consumer ? row.consumer : null,
+    );
     this.form.reset({
+      consumerId: this.consumerId(row),
       bookingDistributorId: this.bookingDistributorId(row),
       dacNumber: row.dacNumber,
       dacDate: new Date(row.dacDate),
@@ -249,6 +286,14 @@ export class DacReportPage {
       toastMissingRequired(this.messages);
       return;
     }
+    if (this.isSelectedConsumerDeleted()) {
+      this.messages.add({
+        severity: 'warn',
+        summary: 'Consumer deleted',
+        detail: 'Select another consumer before saving',
+      });
+      return;
+    }
     const id = this.editingId();
     if (!id) return;
 
@@ -256,6 +301,7 @@ export class DacReportPage {
     this.updateMutation.mutate({
       id,
       payload: {
+        consumerId: v.consumerId,
         bookingDistributorId: v.bookingDistributorId,
         dacNumber: toUpperAlpha(v.dacNumber.trim()),
         dacDate: toIsoDate(v.dacDate),
@@ -276,6 +322,12 @@ export class DacReportPage {
     return date;
   }
 
+  consumerId(row: Dac): string {
+    return typeof row.consumer === 'object' && row.consumer
+      ? row.consumer._id
+      : String(row.consumer);
+  }
+
   consumerLabel(row: Dac): string {
     if (typeof row.consumer === 'object' && row.consumer) {
       return `${row.consumer.consumerNumber} · ${row.consumer.name}`;
@@ -291,6 +343,21 @@ export class DacReportPage {
 
   consumerName(row: Dac): string {
     return typeof row.consumer === 'object' && row.consumer ? row.consumer.name : '—';
+  }
+
+  consumerDistributor(row: Dac): string {
+    return typeof row.consumer === 'object' && row.consumer
+      ? consumerDistributorLabel(row.consumer)
+      : '—';
+  }
+
+  isSelectedConsumerDeleted(): boolean {
+    const id = this.form.controls.consumerId.value;
+    return this.consumerOptions().some((row) => row._id === id && row.isDeleted);
+  }
+
+  isConsumerDeleted(row: Dac): boolean {
+    return typeof row.consumer === 'object' && row.consumer?.isDeleted === true;
   }
 
   distributorLabel(row: Dac): string {
@@ -350,6 +417,7 @@ export class DacReportPage {
         'DAC no.',
         'Consumer no.',
         'Name',
+        'Consumer distributor',
         'Booking distributor',
         'Payment',
         'Amount',
@@ -362,6 +430,7 @@ export class DacReportPage {
         row.dacNumber,
         this.consumerNumber(row),
         this.consumerName(row),
+        this.consumerDistributor(row),
         this.distributorLabel(row),
         row.paymentMethod,
         row.amount,

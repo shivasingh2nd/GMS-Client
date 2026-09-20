@@ -1,3 +1,8 @@
 :host {
   display: block;
 }
+
+.gms-field-with-action.is-attention :is(.p-select, .p-select-label) {
+  border-color: var(--gms-teal) !important;
+  box-shadow: var(--gms-focus-ring);
+}

@@ -1,5 +1,6 @@
 /** Per-resource staleTimes (ms) for GMS query cache. */
 export const STALE = {
+  dashboard: 60_000,
   distributors: 30 * 60_000,
   items: 30 * 60_000,
   parties: 2 * 60_000,
