@@ -43,6 +43,24 @@ export interface ConsumerListResponse {
   limit: number;
 }
 
+export interface DueConsumer {
+  _id: string;
+  consumerNumber: string;
+  name: string;
+  phone?: string;
+  distributor?: Distributor | null;
+  /** ISO date of the consumer's latest DAC; null when they have never booked. */
+  lastDacDate: string | null;
+  neverBooked: boolean;
+}
+
+export interface DueConsumerListResponse {
+  items: DueConsumer[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
 export interface Dac {
   _id: string;
   consumer: Consumer | string;

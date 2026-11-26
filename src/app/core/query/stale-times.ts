@@ -6,6 +6,7 @@ export const STALE = {
   parties: 2 * 60_000,
   consumers: 10 * 60_000,
   consumerLookup: 30_000,
+  dueConsumers: 5 * 60_000,
   dacs: 60_000,
   purchases: 60_000,
   entries: 60_000,

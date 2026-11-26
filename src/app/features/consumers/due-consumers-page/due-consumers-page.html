@@ -1,0 +1,121 @@
+<div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+  <div>
+    <p class="gms-page-kicker">Follow-up</p>
+    <p class="mt-1 max-w-xl text-sm text-[var(--gms-muted)]">
+      Consumers whose interval days have passed since their last DAC and who have not booked
+      again. Longest waiting first.
+    </p>
+  </div>
+  <div class="gms-page-actions">
+    <p-button
+      label="Refresh"
+      icon="pi pi-refresh"
+      severity="secondary"
+      [outlined]="true"
+      [loading]="dueQuery.isFetching()"
+      (onClick)="refresh()"
+    />
+  </div>
+</div>
+
+<section class="gms-panel mb-5 p-4 md:p-5">
+  <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <label class="block md:w-80">
+      <span class="gms-field-label">Distributor</span>
+      <p-select
+        [ngModel]="distributorId()"
+        (ngModelChange)="setDistributor($event)"
+        inputId="dueDistributor"
+        [options]="distributors()"
+        optionLabel="name"
+        optionValue="_id"
+        placeholder="All distributors"
+        [filter]="true"
+        filterPlaceholder="Search distributor"
+        [showClear]="true"
+        appendTo="body"
+        styleClass="w-full gms-select"
+        panelStyleClass="gms-select-panel"
+      />
+    </label>
+    <p-button
+      [label]="showNeverBooked() ? 'Hide consumers with no DACs' : 'Show consumers with no DACs'"
+      [icon]="showNeverBooked() ? 'pi pi-eye-slash' : 'pi pi-eye'"
+      [severity]="showNeverBooked() ? 'warn' : 'secondary'"
+      [outlined]="!showNeverBooked()"
+      (onClick)="toggleNeverBooked()"
+    />
+  </div>
+  <p class="mt-3 text-sm text-[var(--gms-muted)]">
+    {{ totalRecords() }} consumer{{ totalRecords() === 1 ? '' : 's' }}
+    @if (showNeverBooked()) {
+      · including those who have never booked
+    }
+  </p>
+</section>
+
+@if (loadError()) {
+  <div class="gms-panel mb-5 p-4">
+    <app-query-state
+      [error]="true"
+      errorTitle="Failed to load due consumers"
+      [errorDetail]="dueQuery.error()?.message || ''"
+      (retry)="refresh()"
+    />
+  </div>
+} @else {
+  <div class="gms-table-wrap overflow-x-auto">
+    <p-table
+      [value]="rows()"
+      dataKey="_id"
+      [lazy]="true"
+      [loading]="loading()"
+      [paginator]="true"
+      [rows]="pageSize"
+      [totalRecords]="totalRecords()"
+      [first]="(page() - 1) * pageSize"
+      (onLazyLoad)="onLazyLoad($event)"
+      styleClass="p-datatable-sm gms-datatable"
+    >
+      <ng-template #header>
+        <tr>
+          <th>Consumer no.</th>
+          <th>Name</th>
+          <th>Phone</th>
+          <th>Last DAC</th>
+          <th>Distributor</th>
+        </tr>
+      </ng-template>
+      <ng-template #body let-row>
+        <tr>
+          <td class="font-semibold whitespace-nowrap">{{ row.consumerNumber }}</td>
+          <td class="font-medium">{{ row.name }}</td>
+          <td class="whitespace-nowrap">{{ row.phone || '—' }}</td>
+          <td class="whitespace-nowrap">
+            @if (row.neverBooked) {
+              <span class="text-[var(--gms-muted)]">Never booked</span>
+            } @else {
+              {{ formatDate(row.lastDacDate) }}
+            }
+          </td>
+          <td class="text-[var(--gms-muted)]">{{ distributorLabel(row.distributor) }}</td>
+        </tr>
+      </ng-template>
+      <ng-template #emptymessage>
+        <tr>
+          <td colspan="5">
+            @if (loading()) {
+              <app-query-state [pending]="true" pendingTitle="Loading due consumers…" />
+            } @else {
+              <div class="gms-empty">
+                <i class="pi pi-check-circle"></i>
+                <p class="font-medium text-[var(--gms-ink)]">Nobody is overdue</p>
+                <p class="text-sm">Every consumer is within their interval or has booked again.</p>
+              </div>
+            }
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </div>
+}

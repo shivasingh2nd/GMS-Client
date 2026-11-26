@@ -38,6 +38,15 @@ export type ConsumerListFilters = {
   limit?: number;
 };
 
+export type DueConsumerFilters = {
+  distributor?: string;
+  includeNeverBooked?: boolean;
+  /** Local calendar day (YYYY-MM-DD) the interval is measured against. */
+  today: string;
+  page: number;
+  limit: number;
+};
+
 export const queryKeys = {
   dashboard: {
     all: ['dashboard'] as const,
@@ -58,6 +67,7 @@ export const queryKeys = {
   consumers: {
     all: ['consumers'] as const,
     list: (filters: ConsumerListFilters = {}) => ['consumers', filters] as const,
+    due: (filters: DueConsumerFilters) => ['consumers', 'due', filters] as const,
     lookup: (distributorId: string, consumerNumber: string) =>
       ['consumers', 'lookup', distributorId, consumerNumber] as const,
   },

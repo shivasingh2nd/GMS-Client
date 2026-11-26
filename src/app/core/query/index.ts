@@ -5,6 +5,7 @@ export type {
   EntryListFilters,
   LedgerFilters,
   ConsumerListFilters,
+  DueConsumerFilters,
 } from './query-keys';
 export { STALE, GC_TIME } from './stale-times';
 export { invalidateAfter } from './invalidate';

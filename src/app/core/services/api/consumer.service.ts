@@ -7,8 +7,9 @@ import {
   ConsumerImportResult,
   ConsumerListResponse,
   ConsumerLookupResult,
+  DueConsumerListResponse,
 } from '../../models/gms.models';
-import type { ConsumerListFilters } from '../../query/query-keys';
+import type { ConsumerListFilters, DueConsumerFilters } from '../../query/query-keys';
 
 function normalizeListResponse(
   data: ConsumerListResponse | Consumer[],
@@ -52,6 +53,17 @@ export class ConsumerService {
     return this.http
       .get<ConsumerListResponse | Consumer[]>(this.base, { params })
       .pipe(map((data) => normalizeListResponse(data, filters)));
+  }
+
+  /** One aggregation server-side; returns a single page of overdue consumers. */
+  listDue(filters: DueConsumerFilters) {
+    let params = new HttpParams()
+      .set('today', filters.today)
+      .set('page', String(filters.page))
+      .set('limit', String(filters.limit));
+    if (filters.distributor) params = params.set('distributor', filters.distributor);
+    if (filters.includeNeverBooked) params = params.set('includeNeverBooked', 'true');
+    return this.http.get<DueConsumerListResponse>(`${this.base}/due`, { params });
   }
 
   lookup(distributorId: string, consumerNumber: string) {

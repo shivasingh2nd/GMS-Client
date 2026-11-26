@@ -49,6 +49,7 @@ export class ShellLayout {
     if (path.includes('/account-ledger')) return 'Account Ledger';
     if (path.includes('/account-entry')) return 'Account Entry';
     if (path.includes('/distributors')) return 'Distributors';
+    if (path.includes('/consumers/due')) return 'Due Consumers';
     if (path.includes('/consumers/import')) return 'Import Consumers';
     if (path.includes('/consumers')) return 'Consumers';
     if (path.includes('/dac-report')) return 'DAC Report';
@@ -66,6 +67,7 @@ export class ShellLayout {
     if (path.includes('/account-ledger')) return 'Party-wise ledger for the current month';
     if (path.includes('/account-entry')) return 'Record debit or credit';
     if (path.includes('/distributors')) return 'Distributor master';
+    if (path.includes('/consumers/due')) return 'Interval over and no new DAC yet';
     if (path.includes('/consumers/import')) return 'Bulk add consumers from a spreadsheet';
     if (path.includes('/consumers')) return 'Consumer master';
     if (path.includes('/dac-report')) return 'DACs received by date range';
@@ -83,6 +85,7 @@ export class ShellLayout {
         items: [
           { path: '/dac', label: 'DAC Entry', icon: 'pi pi-file-edit' },
           { path: '/dac-report', label: 'DAC Report', icon: 'pi pi-chart-bar' },
+          { path: '/consumers/due', label: 'Due Consumers', icon: 'pi pi-clock' },
         ],
       },
       {
