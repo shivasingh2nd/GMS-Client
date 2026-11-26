@@ -554,9 +554,7 @@ textarea.p-textarea {
 .gms-confirm-panel {
   position: relative;
   padding: 1.35rem 1.25rem 1.15rem;
-  background:
-    radial-gradient(120% 80% at 100% -20%, #fdeceb 0%, transparent 55%),
-    #fff;
+  background: radial-gradient(120% 80% at 100% -20%, #fdeceb 0%, transparent 55%), #fff;
 }
 
 .gms-confirm-close {
@@ -956,4 +954,46 @@ input.p-inputtext:focus-visible,
 .gms-field-with-action > .p-button,
 .gms-field-with-action > p-button {
   flex-shrink: 0;
+}
+
+/* =========================================
+   GMS — Custom Thin Scrollbar
+========================================= */
+
+/* Firefox */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #a9c5c1 transparent;
+}
+
+/* Chrome, Edge, Safari */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #b5ceca;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--gms-teal);
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:active {
+  background: var(--gms-teal-deep);
+  background-clip: padding-box;
+}
+
+/* Corner where horizontal and vertical scrollbars meet */
+::-webkit-scrollbar-corner {
+  background: transparent;
 }
