@@ -7,6 +7,7 @@ import { DatePicker } from 'primeng/datepicker';
 import { Dialog } from 'primeng/dialog';
 import { InputNumber } from 'primeng/inputnumber';
 import { InputText } from 'primeng/inputtext';
+import { MultiSelect } from 'primeng/multiselect';
 import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
@@ -17,6 +18,7 @@ import { Consumer, Dac, UpdateDacPayload } from '../../../core/models/gms.models
 import { ConsumerService } from '../../../core/services/api/consumer.service';
 import { DacService } from '../../../core/services/api/dac.service';
 import { DistributorService } from '../../../core/services/api/distributor.service';
+import { PreferencesService } from '../../../core/services/preferences.service';
 import {
   injectMutation,
   injectQuery,
@@ -38,6 +40,41 @@ import { toUpperAlpha, UppercaseInputDirective } from '../../../shared/uppercase
 
 const EDIT_CONSUMER_LIST = { page: 1, limit: 5000 };
 
+type ReportColumnKey =
+  | 'dacDate'
+  | 'nextDate'
+  | 'consumerNumber'
+  | 'dacNumber'
+  | 'name'
+  | 'phone'
+  | 'consumerDistributor'
+  | 'bookingDistributor'
+  | 'payment'
+  | 'amount'
+  | 'status';
+
+interface ReportColumn {
+  key: ReportColumnKey;
+  label: string;
+  /** Shown until the user picks their own set. */
+  defaultVisible: boolean;
+}
+
+const REPORT_COLUMNS: ReportColumn[] = [
+  { key: 'dacDate', label: 'DAC date', defaultVisible: true },
+  { key: 'nextDate', label: 'Next date', defaultVisible: false },
+  { key: 'consumerNumber', label: 'Consumer no.', defaultVisible: true },
+  { key: 'dacNumber', label: 'DAC no.', defaultVisible: true },
+  { key: 'name', label: 'Name', defaultVisible: true },
+  { key: 'phone', label: 'Phone', defaultVisible: true },
+  { key: 'consumerDistributor', label: 'Consumer dist.', defaultVisible: true },
+  { key: 'bookingDistributor', label: 'Booking dist.', defaultVisible: false },
+  { key: 'payment', label: 'Payment', defaultVisible: true },
+  { key: 'amount', label: 'Amount', defaultVisible: true },
+  { key: 'status', label: 'Status', defaultVisible: true },
+];
+const DEFAULT_COLUMN_KEYS = REPORT_COLUMNS.filter((c) => c.defaultVisible).map((c) => c.key);
+
 @Component({
   selector: 'app-dac-report',
   imports: [
@@ -48,6 +85,7 @@ const EDIT_CONSUMER_LIST = { page: 1, limit: 5000 };
     Dialog,
     InputNumber,
     InputText,
+    MultiSelect,
     Select,
     TableModule,
     Tag,
@@ -66,6 +104,7 @@ export class DacReportPage {
   private readonly messages = inject(MessageService);
   private readonly confirm = inject(ConfirmationService);
   private readonly queryClient = injectQueryClient();
+  private readonly prefs = inject(PreferencesService);
 
   readonly dialogVisible = signal(false);
   readonly editingId = signal<string | null>(null);
@@ -139,6 +178,15 @@ export class DacReportPage {
       isDeleted: row.isDeleted === true,
     }));
   });
+  readonly columnOptions = REPORT_COLUMNS.map(({ key, label }) => ({ key, label }));
+  /** Saved choice (unknown keys dropped), else the defaults. */
+  readonly visibleColumns = computed<ReportColumnKey[]>(() => {
+    const saved = this.prefs.dacReportColumns();
+    if (!saved) return DEFAULT_COLUMN_KEYS;
+    const known = new Set<string>(REPORT_COLUMNS.map((c) => c.key));
+    return saved.filter((key): key is ReportColumnKey => known.has(key));
+  });
+  readonly columnCount = computed(() => this.visibleColumns().length + 1); // + actions
   readonly rows = computed(() => this.dacsQuery.data() ?? []);
   readonly loading = computed(
     () => this.searched() && this.dacsQuery.isPending() && !this.dacsQuery.data(),
@@ -209,6 +257,18 @@ export class DacReportPage {
     if (consumerNumber) this.consumerNumberFilter = consumerNumber;
     if (consumerName) this.consumerNameFilter = consumerName;
     this.search();
+  }
+
+  isVisible(key: ReportColumnKey): boolean {
+    return this.visibleColumns().includes(key);
+  }
+
+  setVisibleColumns(keys: ReportColumnKey[]): void {
+    this.prefs.setDacReportColumns(keys);
+  }
+
+  resetColumns(): void {
+    this.prefs.setDacReportColumns([...DEFAULT_COLUMN_KEYS]);
   }
 
   search(): void {
@@ -341,6 +401,10 @@ export class DacReportPage {
       : '—';
   }
 
+  consumerPhone(row: Dac): string {
+    return typeof row.consumer === 'object' && row.consumer ? row.consumer.phone?.trim() || '' : '';
+  }
+
   consumerName(row: Dac): string {
     return typeof row.consumer === 'object' && row.consumer ? row.consumer.name : '—';
   }
@@ -408,35 +472,27 @@ export class DacReportPage {
     const from = this.fromFilter() || toIsoDate(this.fromDate);
     const to = this.toFilter() || toIsoDate(this.toDate);
 
+    const cells: Record<ReportColumnKey, (row: Dac) => string | number> = {
+      dacDate: (row) => this.formatDate(row.dacDate),
+      nextDate: (row) => this.formatDate(this.nextDate(row)),
+      consumerNumber: (row) => this.consumerNumber(row),
+      dacNumber: (row) => row.dacNumber,
+      name: (row) => this.consumerName(row),
+      phone: (row) => this.consumerPhone(row),
+      consumerDistributor: (row) => this.consumerDistributor(row),
+      bookingDistributor: (row) => this.distributorLabel(row),
+      payment: (row) => row.paymentMethod,
+      amount: (row) => row.amount,
+      status: (row) => (row.deliveryDone ? 'Delivered' : 'Pending'),
+    };
+    // Exports mirror the columns currently shown, in table order; remarks always ride along.
+    const shown = REPORT_COLUMNS.filter((c) => this.isVisible(c.key));
+
     return {
       title: 'DAC Report',
       subtitle: `${formatDisplayDate(from)} to ${formatDisplayDate(to)} · ${rows.length} DACs · Total ${this.formatAmount(this.totalAmount())}`,
-      headers: [
-        'DAC date',
-        'Next date',
-        'DAC no.',
-        'Consumer no.',
-        'Name',
-        'Consumer distributor',
-        'Booking distributor',
-        'Payment',
-        'Amount',
-        'Status',
-        'Remarks',
-      ],
-      rows: rows.map((row) => [
-        this.formatDate(row.dacDate),
-        this.formatDate(this.nextDate(row)),
-        row.dacNumber,
-        this.consumerNumber(row),
-        this.consumerName(row),
-        this.consumerDistributor(row),
-        this.distributorLabel(row),
-        row.paymentMethod,
-        row.amount,
-        row.deliveryDone ? 'Delivered' : 'Pending',
-        row.remarks || '',
-      ]),
+      headers: [...shown.map((c) => c.label), 'Remarks'],
+      rows: rows.map((row) => [...shown.map((c) => cells[c.key](row)), row.remarks || '']),
       filename: `dac-report-${from}-${to}`,
     };
   }

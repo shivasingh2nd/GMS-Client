@@ -84,12 +84,24 @@
           <th>Phone</th>
           <th>Last DAC</th>
           <th>Distributor</th>
+          <th style="width: 7rem" class="text-right">Action</th>
         </tr>
       </ng-template>
       <ng-template #body let-row>
         <tr>
           <td class="font-semibold whitespace-nowrap">{{ row.consumerNumber }}</td>
-          <td class="font-medium">{{ row.name }}</td>
+          <td class="font-medium">
+            {{ row.name }}
+            @if (row.isBlocked) {
+              <p-tag
+                class="ml-2"
+                severity="danger"
+                icon="pi pi-lock"
+                value="Blocked"
+                [title]="row.blockRemarks || ''"
+              />
+            }
+          </td>
           <td class="whitespace-nowrap">{{ row.phone || '—' }}</td>
           <td class="whitespace-nowrap">
             @if (row.neverBooked) {
@@ -99,11 +111,22 @@
             }
           </td>
           <td class="text-[var(--gms-muted)]">{{ distributorLabel(row.distributor) }}</td>
+          <td>
+            <div class="flex justify-end">
+              <p-button
+                label="Add DAC"
+                icon="pi pi-plus"
+                size="small"
+                [disabled]="row.isBlocked"
+                (onClick)="openDac(row)"
+              />
+            </div>
+          </td>
         </tr>
       </ng-template>
       <ng-template #emptymessage>
         <tr>
-          <td colspan="5">
+          <td colspan="6">
             @if (loading()) {
               <app-query-state [pending]="true" pendingTitle="Loading due consumers…" />
             } @else {
@@ -119,3 +142,119 @@
     </p-table>
   </div>
 }
+
+<p-dialog
+  header="Add DAC"
+  [modal]="true"
+  [style]="{ width: 'min(40rem, 94vw)' }"
+  [draggable]="false"
+  [resizable]="false"
+  [dismissableMask]="true"
+  [closeOnEscape]="true"
+  styleClass="gms-dialog"
+  [visible]="!!dacTarget()"
+  (visibleChange)="!$event && closeDac()"
+>
+  @if (dacTarget(); as target) {
+    <form class="gms-dialog-body" [formGroup]="dacForm" (ngSubmit)="saveDac()">
+      <p class="gms-dialog-lead">
+        <span class="font-semibold text-[var(--gms-ink)]">
+          {{ target.consumerNumber }} · {{ target.name }}
+        </span>
+        · {{ distributorLabel(target.distributor) }}
+        @if (target.lastDacDate) {
+          · last DAC {{ formatDate(target.lastDacDate) }}
+        }
+      </p>
+      <label class="block">
+        <span class="gms-field-label">Booking distributor *</span>
+        <p-select
+          formControlName="bookingDistributorId"
+          inputId="dueBookingDistributor"
+          [options]="bookingOptions()"
+          optionLabel="label"
+          optionValue="_id"
+          placeholder="Select distributor"
+          [filter]="true"
+          filterPlaceholder="Search distributor"
+          appendTo="body"
+          styleClass="w-full gms-select"
+          panelStyleClass="gms-select-panel"
+        />
+      </label>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <label class="block">
+          <span class="gms-field-label">DAC number *</span>
+          <input pInputText class="w-full" formControlName="dacNumber" gmsUppercase />
+        </label>
+        <label class="block">
+          <span class="gms-field-label">DAC date *</span>
+          <p-datepicker
+            formControlName="dacDate"
+            inputId="dueDacDate"
+            dateFormat="dd/mm/yy"
+            [showIcon]="true"
+            appendTo="body"
+            styleClass="w-full"
+            inputStyleClass="w-full"
+          />
+        </label>
+        <label class="block">
+          <span class="gms-field-label">Amount *</span>
+          <p-inputnumber
+            formControlName="amount"
+            inputId="dueAmount"
+            mode="currency"
+            currency="INR"
+            locale="en-IN"
+            [min]="0"
+            styleClass="w-full"
+            inputStyleClass="w-full"
+          />
+        </label>
+        <label class="block">
+          <span class="gms-field-label">Payment method *</span>
+          <p-select
+            formControlName="paymentMethod"
+            inputId="duePaymentMethod"
+            [options]="paymentMethods"
+            appendTo="body"
+            styleClass="w-full gms-select"
+            panelStyleClass="gms-select-panel"
+          />
+        </label>
+        <label class="block">
+          <span class="gms-field-label">Interval days *</span>
+          <p-inputnumber
+            formControlName="intervalDays"
+            inputId="dueIntervalDays"
+            [min]="1"
+            [showButtons]="true"
+            styleClass="w-full"
+            inputStyleClass="w-full"
+          />
+        </label>
+        <div class="flex items-end pb-1">
+          <label class="flex items-center gap-3">
+            <p-checkbox formControlName="deliveryDone" inputId="dueDeliveryDone" [binary]="true" />
+            <span class="text-sm font-medium text-[var(--gms-ink)]">Delivery done</span>
+          </label>
+        </div>
+      </div>
+      <label class="block">
+        <span class="gms-field-label">Remarks</span>
+        <textarea pTextarea class="w-full" rows="2" formControlName="remarks" gmsUppercase></textarea>
+      </label>
+      <div class="gms-dialog-actions">
+        <p-button
+          type="button"
+          label="Cancel"
+          severity="secondary"
+          [text]="true"
+          (onClick)="closeDac()"
+        />
+        <p-button type="submit" label="Save DAC" icon="pi pi-check" [loading]="saving()" />
+      </div>
+    </form>
+  }
+</p-dialog>

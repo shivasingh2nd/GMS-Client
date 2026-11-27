@@ -262,6 +262,29 @@
         }
       }
 
+      @if (consumerBlocked()) {
+        <div class="gms-reveal gms-status gms-status-blocked mt-4 text-sm text-[#8a2f28]" role="alert">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p class="font-semibold">
+                <i class="pi pi-lock mr-1" aria-hidden="true"></i>This consumer is blocked
+              </p>
+              <p class="mt-1">
+                {{ lookupResult()?.consumer?.blockRemarks || 'No remarks were recorded.' }}
+              </p>
+            </div>
+            <p-button
+              type="button"
+              label="Unblock"
+              icon="pi pi-lock-open"
+              severity="warn"
+              [loading]="unblockMutation.isPending()"
+              (onClick)="unblockConsumer()"
+            />
+          </div>
+        </div>
+      }
+
       @if (intervalBlocked()) {
         <div
           class="gms-reveal gms-status gms-status-blocked mt-4 text-sm text-[#8a2f28]"
@@ -501,7 +524,9 @@
       >
         <p class="text-sm text-[var(--gms-muted)]">
           {{
-            intervalBlocked()
+            consumerBlocked()
+              ? 'Consumer is blocked — unblock to save'
+              : intervalBlocked()
               ? 'Waiting for interval to elapse'
               : lookupState() === 'missing'
                 ? 'Will create consumer + DAC together'
@@ -513,7 +538,7 @@
           label="Save DAC"
           icon="pi pi-check"
           [loading]="submitting()"
-          [disabled]="intervalBlocked()"
+          [disabled]="intervalBlocked() || consumerBlocked()"
         />
       </div>
     }

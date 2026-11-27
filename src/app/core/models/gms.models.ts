@@ -34,6 +34,8 @@ export interface Consumer {
   distributor: Distributor | string;
   isDeleted?: boolean;
   duplicateCount?: number;
+  isBlocked?: boolean;
+  blockRemarks?: string;
 }
 
 export interface ConsumerListResponse {
@@ -52,6 +54,8 @@ export interface DueConsumer {
   /** ISO date of the consumer's latest DAC; null when they have never booked. */
   lastDacDate: string | null;
   neverBooked: boolean;
+  isBlocked?: boolean;
+  blockRemarks?: string;
 }
 
 export interface DueConsumerListResponse {

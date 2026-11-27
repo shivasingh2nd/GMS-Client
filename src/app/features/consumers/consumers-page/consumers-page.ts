@@ -1,6 +1,12 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  FormBuilder,
+  FormControl,
+  FormsModule,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { Button } from 'primeng/button';
@@ -161,6 +167,29 @@ export class ConsumersPage {
     },
   }));
 
+  readonly blockTarget = signal<Consumer | null>(null);
+  readonly blockRemarks = new FormControl('', {
+    nonNullable: true,
+    validators: [Validators.required],
+  });
+
+  readonly blockMutation = injectMutation(() => ({
+    mutationFn: (input: { id: string; remarks: string }) =>
+      lastValueFrom(this.api.block(input.id, input.remarks)),
+    onSuccess: async () => {
+      await invalidateAfter.consumer(this.queryClient);
+      this.blockTarget.set(null);
+      this.messages.add({ severity: 'success', summary: 'Consumer blocked' });
+    },
+    onError: (err) => {
+      this.messages.add({
+        severity: 'error',
+        summary: 'Could not block consumer',
+        detail: apiErrorMessage(err),
+      });
+    },
+  }));
+
   readonly saving = computed(() => this.saveMutation.isPending());
 
   constructor() {
@@ -262,6 +291,31 @@ export class ConsumersPage {
       address: row.address ? toUpperAlpha(row.address) : '',
     });
     this.dialogVisible.set(true);
+  }
+
+  openBlock(row: Consumer): void {
+    this.blockRemarks.reset('');
+    this.blockTarget.set(row);
+  }
+
+  closeBlock(): void {
+    this.blockTarget.set(null);
+  }
+
+  confirmBlock(): void {
+    const target = this.blockTarget();
+    const remarks = toUpperAlpha(this.blockRemarks.value.trim());
+    if (!target) return;
+    if (!remarks) {
+      this.blockRemarks.markAsTouched();
+      this.messages.add({
+        severity: 'warn',
+        summary: 'Remarks required',
+        detail: 'Say why this consumer is being blocked',
+      });
+      return;
+    }
+    this.blockMutation.mutate({ id: target._id, remarks });
   }
 
   confirmDelete(row: Consumer): void {

@@ -149,7 +149,7 @@
           <th>Distributor</th>
           <th>Phone</th>
           <th>Address</th>
-          <th style="width: 9rem" class="text-right">Actions</th>
+          <th style="width: 11rem" class="text-right">Actions</th>
         </tr>
       </ng-template>
       <ng-template #groupheader let-row>
@@ -167,7 +167,15 @@
       <ng-template #body let-row>
         <tr>
           <td class="font-semibold whitespace-nowrap">{{ row.consumerNumber }}</td>
-          <td class="font-medium">{{ row.name }}</td>
+          <td class="font-medium">
+            {{ row.name }}
+            @if (row.isBlocked) {
+              <div class="mt-1 flex items-start gap-1 text-xs font-normal text-[#8a2f28]">
+                <i class="pi pi-lock mt-0.5" aria-hidden="true"></i>
+                <span>Blocked{{ row.blockRemarks ? ' · ' + row.blockRemarks : '' }}</span>
+              </div>
+            }
+          </td>
           <td class="text-[var(--gms-muted)]">{{ row.fatherName || '—' }}</td>
           <td class="text-[var(--gms-muted)]">{{ distributorLabel(row) }}</td>
           <td class="whitespace-nowrap">{{ row.phone || '—' }}</td>
@@ -185,6 +193,16 @@
                 [queryParams]="{ consumerDistributor: distributorId(row), consumerNumber: row.consumerNumber }"
                 ariaLabel="View DACs"
               />
+              @if (!row.isBlocked) {
+                <p-button
+                  icon="pi pi-lock"
+                  severity="warn"
+                  [rounded]="true"
+                  [text]="true"
+                  (onClick)="openBlock(row)"
+                  ariaLabel="Block consumer"
+                />
+              }
               <p-button
                 icon="pi pi-pencil"
                 severity="secondary"
@@ -301,4 +319,54 @@
       <p-button type="submit" label="Save" icon="pi pi-check" [loading]="saving()" />
     </div>
   </form>
+</p-dialog>
+
+<p-dialog
+  header="Block consumer"
+  [modal]="true"
+  [style]="{ width: 'min(26rem, 94vw)' }"
+  [draggable]="false"
+  [resizable]="false"
+  [dismissableMask]="true"
+  [closeOnEscape]="true"
+  styleClass="gms-dialog"
+  [visible]="!!blockTarget()"
+  (visibleChange)="!$event && closeBlock()"
+>
+  @if (blockTarget(); as target) {
+    <form class="gms-dialog-body" (ngSubmit)="confirmBlock()">
+      <p class="gms-dialog-lead">
+        {{ target.consumerNumber }} · {{ target.name }} · {{ distributorLabel(target) }}
+        can’t get a new DAC until you unblock them from the DAC entry page.
+      </p>
+      <label class="block">
+        <span class="gms-field-label">Remarks *</span>
+        <textarea
+          pTextarea
+          class="w-full"
+          rows="3"
+          maxlength="500"
+          [formControl]="blockRemarks"
+          placeholder="Why is this consumer blocked?"
+          gmsUppercase
+        ></textarea>
+      </label>
+      <div class="gms-dialog-actions">
+        <p-button
+          type="button"
+          label="Cancel"
+          severity="secondary"
+          [text]="true"
+          (onClick)="closeBlock()"
+        />
+        <p-button
+          type="submit"
+          label="Block"
+          icon="pi pi-lock"
+          severity="warn"
+          [loading]="blockMutation.isPending()"
+        />
+      </div>
+    </form>
+  }
 </p-dialog>

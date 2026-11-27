@@ -55,6 +55,14 @@ export class ConsumerService {
       .pipe(map((data) => normalizeListResponse(data, filters)));
   }
 
+  block(id: string, remarks: string) {
+    return this.http.put<Consumer>(`${this.base}/${id}/block`, { remarks });
+  }
+
+  unblock(id: string) {
+    return this.http.put<Consumer>(`${this.base}/${id}/unblock`, {});
+  }
+
   /** One aggregation server-side; returns a single page of overdue consumers. */
   listDue(filters: DueConsumerFilters) {
     let params = new HttpParams()

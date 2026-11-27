@@ -137,6 +137,32 @@
   </div>
 </div>
 
+<div class="mb-3 flex flex-wrap items-center justify-end gap-2">
+  <span class="gms-field-label !mb-0">Columns</span>
+  <p-multiselect
+    [ngModel]="visibleColumns()"
+    (ngModelChange)="setVisibleColumns($event)"
+    inputId="reportColumns"
+    [options]="columnOptions"
+    optionLabel="label"
+    optionValue="key"
+    [maxSelectedLabels]="0"
+    selectedItemsLabel="{0} columns shown"
+    placeholder="Choose columns"
+    [filter]="false"
+    appendTo="body"
+    styleClass="gms-select min-w-[12rem]"
+    panelStyleClass="gms-select-panel"
+  />
+  <p-button
+    label="Reset"
+    icon="pi pi-undo"
+    severity="secondary"
+    [text]="true"
+    (onClick)="resetColumns()"
+  />
+</div>
+
 <div class="gms-table-wrap overflow-x-auto">
   <p-table
     [value]="rows()"
@@ -147,50 +173,76 @@
   >
     <ng-template #header>
       <tr>
-        <th>DAC date</th>
-        <th>Next date</th>
-        <th>DAC no.</th>
-        <th>Consumer no.</th>
-        <th>Name</th>
-        <th>Consumer dist.</th>
-        <th>Booking dist.</th>
-        <th>Payment</th>
-        <th class="text-right">Amount</th>
-        <th>Status</th>
+        @if (isVisible('dacDate')) { <th>DAC date</th> }
+        @if (isVisible('nextDate')) { <th>Next date</th> }
+        @if (isVisible('consumerNumber')) { <th>Consumer no.</th> }
+        @if (isVisible('dacNumber')) { <th>DAC no.</th> }
+        @if (isVisible('name')) { <th>Name</th> }
+        @if (isVisible('phone')) { <th>Phone</th> }
+        @if (isVisible('consumerDistributor')) { <th>Consumer dist.</th> }
+        @if (isVisible('bookingDistributor')) { <th>Booking dist.</th> }
+        @if (isVisible('payment')) { <th>Payment</th> }
+        @if (isVisible('amount')) { <th class="text-right">Amount</th> }
+        @if (isVisible('status')) { <th>Status</th> }
         <th style="width: 9rem" class="text-right">Actions</th>
       </tr>
     </ng-template>
     <ng-template #body let-row>
       <tr>
-        <td class="whitespace-nowrap font-medium">{{ formatDate(row.dacDate) }}</td>
-        <td class="whitespace-nowrap font-semibold text-[var(--gms-teal-deep)]">
-          {{ formatDate(nextDate(row)) }}
-        </td>
-        <td class="font-semibold">{{ row.dacNumber }}</td>
-        <td
-          class="font-semibold whitespace-nowrap"
-          [class.gms-deleted-consumer]="isConsumerDeleted(row)"
-        >
-          {{ consumerNumber(row) }}
-        </td>
-        <td class="font-medium" [class.gms-deleted-consumer]="isConsumerDeleted(row)">
-          {{ consumerName(row) }}
-        </td>
-        <td
-          class="text-[var(--gms-muted)]"
-          [class.gms-deleted-consumer]="isConsumerDeleted(row)"
-        >
-          {{ consumerDistributor(row) }}
-        </td>
-        <td class="text-[var(--gms-muted)]">{{ distributorLabel(row) }}</td>
-        <td>{{ row.paymentMethod }}</td>
-        <td class="text-right font-semibold">{{ formatAmount(row.amount) }}</td>
-        <td>
-          <p-tag
-            [value]="row.deliveryDone ? 'Delivered' : 'Pending'"
-            [severity]="row.deliveryDone ? 'success' : 'warn'"
-          />
-        </td>
+        @if (isVisible('dacDate')) {
+          <td class="whitespace-nowrap font-medium">{{ formatDate(row.dacDate) }}</td>
+        }
+        @if (isVisible('nextDate')) {
+          <td class="whitespace-nowrap font-semibold text-[var(--gms-teal-deep)]">
+            {{ formatDate(nextDate(row)) }}
+          </td>
+        }
+        @if (isVisible('consumerNumber')) {
+          <td
+            class="font-semibold whitespace-nowrap"
+            [class.gms-deleted-consumer]="isConsumerDeleted(row)"
+          >
+            {{ consumerNumber(row) }}
+          </td>
+        }
+        @if (isVisible('dacNumber')) {
+          <td class="font-semibold">{{ row.dacNumber }}</td>
+        }
+        @if (isVisible('name')) {
+          <td class="font-medium" [class.gms-deleted-consumer]="isConsumerDeleted(row)">
+            {{ consumerName(row) }}
+          </td>
+        }
+        @if (isVisible('phone')) {
+          <td class="whitespace-nowrap" [class.gms-deleted-consumer]="isConsumerDeleted(row)">
+            {{ consumerPhone(row) || '—' }}
+          </td>
+        }
+        @if (isVisible('consumerDistributor')) {
+          <td
+            class="text-[var(--gms-muted)]"
+            [class.gms-deleted-consumer]="isConsumerDeleted(row)"
+          >
+            {{ consumerDistributor(row) }}
+          </td>
+        }
+        @if (isVisible('bookingDistributor')) {
+          <td class="text-[var(--gms-muted)]">{{ distributorLabel(row) }}</td>
+        }
+        @if (isVisible('payment')) {
+          <td>{{ row.paymentMethod }}</td>
+        }
+        @if (isVisible('amount')) {
+          <td class="text-right font-semibold">{{ formatAmount(row.amount) }}</td>
+        }
+        @if (isVisible('status')) {
+          <td>
+            <p-tag
+              [value]="row.deliveryDone ? 'Delivered' : 'Pending'"
+              [severity]="row.deliveryDone ? 'success' : 'warn'"
+            />
+          </td>
+        }
         <td>
           <div class="flex justify-end gap-1">
             <p-button
@@ -215,7 +267,7 @@
     </ng-template>
     <ng-template #emptymessage>
       <tr>
-        <td colspan="11">
+        <td [attr.colspan]="columnCount()">
           <div class="gms-empty">
             <i class="pi pi-chart-bar"></i>
             <p class="font-medium text-[var(--gms-ink)]">No DACs in this range</p>

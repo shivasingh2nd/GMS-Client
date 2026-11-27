@@ -140,7 +140,26 @@ export class DacEntryPage {
       this.resetAfterSuccess();
     },
     onError: (err: unknown) => {
-      const httpErr = err as { status?: number; error?: { nextEligibleDate?: string; message?: string; requiresConsumerInfo?: boolean } };
+      const httpErr = err as {
+        status?: number;
+        error?: {
+          nextEligibleDate?: string;
+          message?: string;
+          requiresConsumerInfo?: boolean;
+          consumerBlocked?: boolean;
+          blockRemarks?: string;
+        };
+      };
+      if (httpErr?.status === 409 && httpErr?.error?.consumerBlocked) {
+        // Blocked from another device/tab since the lookup: reflect it here.
+        this.setLookupBlockState(true, httpErr.error.blockRemarks);
+        this.messages.add({
+          severity: 'error',
+          summary: 'Consumer blocked',
+          detail: httpErr.error.message,
+        });
+        return;
+      }
       if (httpErr?.status === 409 && httpErr?.error?.nextEligibleDate) {
         this.intervalBlocked.set(true);
         this.messages.add({
@@ -159,7 +178,22 @@ export class DacEntryPage {
     },
   }));
 
+  readonly unblockMutation = injectMutation(() => ({
+    mutationFn: (id: string) => lastValueFrom(this.consumersApi.unblock(id)),
+    onSuccess: async () => {
+      this.setLookupBlockState(false);
+      await invalidateAfter.consumer(this.queryClient);
+      this.messages.add({ severity: 'success', summary: 'Consumer unblocked' });
+    },
+    onError: (err: unknown) => this.toastError(err),
+  }));
+
   readonly submitting = computed(() => this.createMutation.isPending());
+
+  /** Blocked consumers cannot get a DAC until unblocked from this page. */
+  readonly consumerBlocked = computed(
+    () => this.lookupState() === 'found' && this.lookupResult()?.consumer?.isBlocked === true,
+  );
 
   readonly paymentMethods = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Other'];
 
@@ -443,6 +477,15 @@ export class DacEntryPage {
       return;
     }
 
+    if (this.consumerBlocked()) {
+      this.messages.add({
+        severity: 'error',
+        summary: 'Consumer blocked',
+        detail: 'Unblock this consumer before saving a DAC',
+      });
+      return;
+    }
+
     if (this.intervalBlocked()) {
       this.messages.add({
         severity: 'error',
@@ -475,6 +518,24 @@ export class DacEntryPage {
     };
 
     this.createMutation.mutate(payload);
+  }
+
+  unblockConsumer(): void {
+    const id = this.lookupResult()?.consumer?._id;
+    if (id) this.unblockMutation.mutate(id);
+  }
+
+  private setLookupBlockState(blocked: boolean, remarks?: string): void {
+    const current = this.lookupResult();
+    if (!current?.consumer) return;
+    this.lookupResult.set({
+      ...current,
+      consumer: {
+        ...current.consumer,
+        isBlocked: blocked,
+        blockRemarks: blocked ? remarks || current.consumer.blockRemarks : undefined,
+      },
+    });
   }
 
   useExistingMatch(): void {

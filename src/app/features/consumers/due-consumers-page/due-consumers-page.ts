@@ -1,13 +1,35 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MessageService } from 'primeng/api';
 import { Button } from 'primeng/button';
+import { Checkbox } from 'primeng/checkbox';
+import { DatePicker } from 'primeng/datepicker';
+import { Dialog } from 'primeng/dialog';
+import { InputNumber } from 'primeng/inputnumber';
+import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
+import { Tag } from 'primeng/tag';
+import { Textarea } from 'primeng/textarea';
 import { TableLazyLoadEvent, TableModule } from 'primeng/table';
 import { lastValueFrom } from 'rxjs';
-import { Distributor } from '../../../core/models/gms.models';
+import { CreateDacPayload, Distributor, DueConsumer } from '../../../core/models/gms.models';
 import { ConsumerService } from '../../../core/services/api/consumer.service';
+import { DacService } from '../../../core/services/api/dac.service';
 import { DistributorService } from '../../../core/services/api/distributor.service';
-import { DueConsumerFilters, injectQuery, queryKeys, STALE } from '../../../core/query';
+import { PreferencesService } from '../../../core/services/preferences.service';
+import {
+  DueConsumerFilters,
+  injectMutation,
+  injectQuery,
+  injectQueryClient,
+  invalidateAfter,
+  queryKeys,
+  STALE,
+} from '../../../core/query';
+import { apiErrorMessage } from '../../../core/utils/api-error';
+import { distributorIdFromParty, distributorOptionLabel } from '../../../core/utils/distributor';
+import { toastMissingRequired } from '../../../core/utils/form-validation';
+import { toUpperAlpha, UppercaseInputDirective } from '../../../shared/uppercase-input.directive';
 import { toIsoDate, formatDisplayDate } from '../../../core/utils/date';
 import { distributorLabel } from '../../../core/utils/distributor';
 import { QueryState } from '../../../shared/query-state/query-state';
@@ -16,12 +38,32 @@ const PAGE_SIZE = 50;
 
 @Component({
   selector: 'app-due-consumers-page',
-  imports: [FormsModule, Button, Select, TableModule, QueryState],
+  imports: [
+    FormsModule,
+    ReactiveFormsModule,
+    Button,
+    Checkbox,
+    DatePicker,
+    Dialog,
+    InputNumber,
+    InputText,
+    Select,
+    Tag,
+    TableModule,
+    Textarea,
+    QueryState,
+    UppercaseInputDirective,
+  ],
   templateUrl: './due-consumers-page.html',
 })
 export class DueConsumersPage {
   private readonly api = inject(ConsumerService);
   private readonly distributorsApi = inject(DistributorService);
+  private readonly dacsApi = inject(DacService);
+  private readonly prefs = inject(PreferencesService);
+  private readonly fb = inject(FormBuilder);
+  private readonly messages = inject(MessageService);
+  private readonly queryClient = injectQueryClient();
 
   readonly pageSize = PAGE_SIZE;
   readonly formatDate = formatDisplayDate;
@@ -63,6 +105,91 @@ export class DueConsumersPage {
   readonly totalRecords = computed(() => this.dueQuery.data()?.total ?? 0);
   readonly loading = computed(() => this.dueQuery.isPending() && !this.dueQuery.data());
   readonly loadError = computed(() => this.dueQuery.isError());
+
+  // ---- DAC entry modal -------------------------------------------------
+  readonly paymentMethods = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Other'];
+  readonly dacTarget = signal<DueConsumer | null>(null);
+
+  readonly bookingOptions = computed(() =>
+    this.distributors().map((row) => ({ _id: row._id, label: distributorOptionLabel(row) })),
+  );
+
+  readonly dacForm = this.fb.nonNullable.group({
+    bookingDistributorId: ['', Validators.required],
+    dacNumber: ['', Validators.required],
+    dacDate: [new Date() as Date, Validators.required],
+    amount: [null as number | null, Validators.required],
+    paymentMethod: ['Cash', Validators.required],
+    deliveryDone: [true],
+    intervalDays: [25, [Validators.required, Validators.min(1)]],
+    remarks: [''],
+  });
+
+  readonly createMutation = injectMutation(() => ({
+    mutationFn: (payload: CreateDacPayload) => lastValueFrom(this.dacsApi.create(payload)),
+    onSuccess: async () => {
+      // Clears the cached due list too, so this consumer drops off it.
+      await invalidateAfter.dac(this.queryClient);
+      this.dacTarget.set(null);
+      this.messages.add({ severity: 'success', summary: 'DAC saved' });
+    },
+    onError: (err) => {
+      this.messages.add({
+        severity: 'error',
+        summary: 'Could not save DAC',
+        detail: apiErrorMessage(err),
+      });
+    },
+  }));
+
+  readonly saving = computed(() => this.createMutation.isPending());
+
+  openDac(row: DueConsumer): void {
+    if (row.isBlocked) return;
+    const ownDistributorId = distributorIdFromParty(row.distributor);
+    const known = (id: string | null) =>
+      !!id && this.distributors().some((d) => d._id === id) ? id : null;
+    this.dacForm.reset({
+      bookingDistributorId:
+        known(this.prefs.defaultBookingDistributorId()) ?? known(ownDistributorId) ?? '',
+      dacNumber: '',
+      dacDate: new Date(),
+      amount: this.prefs.defaultAmount(),
+      paymentMethod: 'Cash',
+      deliveryDone: true,
+      intervalDays: 25,
+      remarks: '',
+    });
+    this.dacTarget.set(row);
+  }
+
+  closeDac(): void {
+    this.dacTarget.set(null);
+  }
+
+  saveDac(): void {
+    const target = this.dacTarget();
+    const distributorId = distributorIdFromParty(target?.distributor);
+    if (!target || !distributorId) return;
+    if (this.dacForm.invalid) {
+      this.dacForm.markAllAsTouched();
+      toastMissingRequired(this.messages);
+      return;
+    }
+    const v = this.dacForm.getRawValue();
+    this.createMutation.mutate({
+      distributorId,
+      bookingDistributorId: v.bookingDistributorId,
+      consumerNumber: target.consumerNumber,
+      dacNumber: toUpperAlpha(v.dacNumber.trim()),
+      dacDate: toIsoDate(v.dacDate),
+      amount: Number(v.amount),
+      paymentMethod: v.paymentMethod,
+      deliveryDone: v.deliveryDone,
+      intervalDays: Number(v.intervalDays),
+      remarks: v.remarks.trim() ? toUpperAlpha(v.remarks.trim()) : undefined,
+    });
+  }
 
   setDistributor(id: string | null): void {
     this.distributorId.set(id);
