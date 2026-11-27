@@ -46,12 +46,14 @@ type ReportColumnKey =
   | 'consumerNumber'
   | 'dacNumber'
   | 'name'
+  | 'address'
   | 'phone'
   | 'consumerDistributor'
   | 'bookingDistributor'
   | 'payment'
   | 'amount'
-  | 'status';
+  | 'status'
+  | 'remarks';
 
 interface ReportColumn {
   key: ReportColumnKey;
@@ -66,12 +68,14 @@ const REPORT_COLUMNS: ReportColumn[] = [
   { key: 'consumerNumber', label: 'Consumer no.', defaultVisible: true },
   { key: 'dacNumber', label: 'DAC no.', defaultVisible: true },
   { key: 'name', label: 'Name', defaultVisible: true },
+  { key: 'address', label: 'Address', defaultVisible: false },
   { key: 'phone', label: 'Phone', defaultVisible: true },
   { key: 'consumerDistributor', label: 'Consumer dist.', defaultVisible: true },
   { key: 'bookingDistributor', label: 'Booking dist.', defaultVisible: false },
   { key: 'payment', label: 'Payment', defaultVisible: true },
   { key: 'amount', label: 'Amount', defaultVisible: true },
   { key: 'status', label: 'Status', defaultVisible: true },
+  { key: 'remarks', label: 'Remarks', defaultVisible: false },
 ];
 const DEFAULT_COLUMN_KEYS = REPORT_COLUMNS.filter((c) => c.defaultVisible).map((c) => c.key);
 
@@ -424,6 +428,12 @@ export class DacReportPage {
     return typeof row.consumer === 'object' && row.consumer ? row.consumer.phone?.trim() || '' : '';
   }
 
+  consumerAddress(row: Dac): string {
+    return typeof row.consumer === 'object' && row.consumer
+      ? row.consumer.address?.trim() || ''
+      : '';
+  }
+
   consumerName(row: Dac): string {
     return typeof row.consumer === 'object' && row.consumer ? row.consumer.name : '—';
   }
@@ -497,21 +507,23 @@ export class DacReportPage {
       consumerNumber: (row) => this.consumerNumber(row),
       dacNumber: (row) => row.dacNumber,
       name: (row) => this.consumerName(row),
+      address: (row) => this.consumerAddress(row),
       phone: (row) => this.consumerPhone(row),
       consumerDistributor: (row) => this.consumerDistributor(row),
       bookingDistributor: (row) => this.distributorLabel(row),
       payment: (row) => row.paymentMethod,
       amount: (row) => row.amount,
       status: (row) => (row.deliveryDone ? 'Delivered' : 'Pending'),
+      remarks: (row) => row.remarks || '',
     };
-    // Exports mirror the columns currently shown, in table order; remarks always ride along.
+    // Exports mirror the columns currently shown, in table order.
     const shown = REPORT_COLUMNS.filter((c) => this.isVisible(c.key));
 
     return {
       title: 'DAC Report',
       subtitle: `${formatDisplayDate(from)} to ${formatDisplayDate(to)} · ${rows.length} DACs · Total ${this.formatAmount(this.totalAmount())}`,
-      headers: [...shown.map((c) => c.label), 'Remarks'],
-      rows: rows.map((row) => [...shown.map((c) => cells[c.key](row)), row.remarks || '']),
+      headers: shown.map((c) => c.label),
+      rows: rows.map((row) => shown.map((c) => cells[c.key](row))),
       filename: `dac-report-${from}-${to}`,
     };
   }

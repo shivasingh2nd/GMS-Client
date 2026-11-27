@@ -197,12 +197,14 @@
         @if (isVisible('consumerNumber')) { <th>Consumer no.</th> }
         @if (isVisible('dacNumber')) { <th>DAC no.</th> }
         @if (isVisible('name')) { <th>Name</th> }
+        @if (isVisible('address')) { <th>Address</th> }
         @if (isVisible('phone')) { <th>Phone</th> }
         @if (isVisible('consumerDistributor')) { <th>Consumer dist.</th> }
         @if (isVisible('bookingDistributor')) { <th>Booking dist.</th> }
         @if (isVisible('payment')) { <th>Payment</th> }
         @if (isVisible('amount')) { <th class="text-right">Amount</th> }
         @if (isVisible('status')) { <th>Status</th> }
+        @if (isVisible('remarks')) { <th>Remarks</th> }
         <th style="width: 9rem" class="text-right">Actions</th>
       </tr>
     </ng-template>
@@ -230,6 +232,15 @@
         @if (isVisible('name')) {
           <td class="font-medium" [class.gms-deleted-consumer]="isConsumerDeleted(row)">
             {{ consumerName(row) }}
+          </td>
+        }
+        @if (isVisible('address')) {
+          <td
+            class="max-w-[16rem] truncate text-[var(--gms-muted)]"
+            [class.gms-deleted-consumer]="isConsumerDeleted(row)"
+            [title]="consumerAddress(row)"
+          >
+            {{ consumerAddress(row) || '—' }}
           </td>
         }
         @if (isVisible('phone')) {
@@ -260,6 +271,11 @@
               [value]="row.deliveryDone ? 'Delivered' : 'Pending'"
               [severity]="row.deliveryDone ? 'success' : 'warn'"
             />
+          </td>
+        }
+        @if (isVisible('remarks')) {
+          <td class="max-w-[16rem] truncate text-[var(--gms-muted)]" [title]="row.remarks || ''">
+            {{ row.remarks || '—' }}
           </td>
         }
         <td>

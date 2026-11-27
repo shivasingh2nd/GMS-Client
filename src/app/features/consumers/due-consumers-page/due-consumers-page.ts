@@ -1,5 +1,12 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  FormBuilder,
+  FormsModule,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import { MessageService } from 'primeng/api';
 import { Button } from 'primeng/button';
 import { Checkbox } from 'primeng/checkbox';
@@ -35,6 +42,13 @@ import { distributorLabel } from '../../../core/utils/distributor';
 import { QueryState } from '../../../shared/query-state/query-state';
 
 const PAGE_SIZE = 50;
+const DAC_NUMBER_LENGTH = 4;
+
+/** DAC numbers are exactly 4 characters (surrounding spaces ignored). */
+function dacNumberLength(control: AbstractControl<string>): ValidationErrors | null {
+  const value = (control.value ?? '').trim();
+  return !value || value.length === DAC_NUMBER_LENGTH ? null : { dacNumberLength: true };
+}
 
 @Component({
   selector: 'app-due-consumers-page',
@@ -107,6 +121,7 @@ export class DueConsumersPage {
   readonly loadError = computed(() => this.dueQuery.isError());
 
   // ---- DAC entry modal -------------------------------------------------
+  readonly dacNumberLength = DAC_NUMBER_LENGTH;
   readonly paymentMethods = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Other'];
   readonly dacTarget = signal<DueConsumer | null>(null);
 
@@ -116,7 +131,7 @@ export class DueConsumersPage {
 
   readonly dacForm = this.fb.nonNullable.group({
     bookingDistributorId: ['', Validators.required],
-    dacNumber: ['', Validators.required],
+    dacNumber: ['', [Validators.required, dacNumberLength]],
     dacDate: [new Date() as Date, Validators.required],
     amount: [null as number | null, Validators.required],
     paymentMethod: ['Cash', Validators.required],
@@ -163,6 +178,63 @@ export class DueConsumersPage {
     this.dacTarget.set(row);
   }
 
+  // Same saved defaults as the DAC entry page (shared PreferencesService).
+  isDefaultBookingDistributor(id: string): boolean {
+    return !!id && this.prefs.defaultBookingDistributorId() === id;
+  }
+
+  isDefaultAmount(amount: number | null): boolean {
+    const stored = this.prefs.defaultAmount();
+    return stored != null && amount != null && stored === amount;
+  }
+
+  setDefaultBookingDistributor(): void {
+    const id = this.dacForm.controls.bookingDistributorId.value;
+    if (!id) return;
+    if (this.isDefaultBookingDistributor(id)) {
+      this.prefs.setDefaultBookingDistributor(null);
+      this.messages.add({
+        severity: 'success',
+        summary: 'Default cleared',
+        detail: 'DAC booking distributor default removed',
+      });
+      return;
+    }
+    this.prefs.setDefaultBookingDistributor(id);
+    this.messages.add({
+      severity: 'success',
+      summary: 'Default saved',
+      detail: 'DAC booking distributor set as default',
+    });
+  }
+
+  setDefaultAmount(): void {
+    const amount = this.dacForm.controls.amount.value;
+    if (amount == null || !Number.isFinite(amount) || amount <= 0) {
+      this.messages.add({
+        severity: 'warn',
+        summary: 'Enter an amount',
+        detail: 'Type the amount first, then save it as default.',
+      });
+      return;
+    }
+    if (this.isDefaultAmount(amount)) {
+      this.prefs.setDefaultAmount(null);
+      this.messages.add({
+        severity: 'success',
+        summary: 'Default cleared',
+        detail: 'DAC amount default removed',
+      });
+      return;
+    }
+    this.prefs.setDefaultAmount(amount);
+    this.messages.add({
+      severity: 'success',
+      summary: 'Default saved',
+      detail: 'DAC amount set as default',
+    });
+  }
+
   closeDac(): void {
     this.dacTarget.set(null);
   }
@@ -173,7 +245,15 @@ export class DueConsumersPage {
     if (!target || !distributorId) return;
     if (this.dacForm.invalid) {
       this.dacForm.markAllAsTouched();
-      toastMissingRequired(this.messages);
+      if (this.dacForm.controls.dacNumber.hasError('dacNumberLength')) {
+        this.messages.add({
+          severity: 'warn',
+          summary: 'Invalid DAC number',
+          detail: `DAC number must be exactly ${DAC_NUMBER_LENGTH} characters`,
+        });
+      } else {
+        toastMissingRequired(this.messages);
+      }
       return;
     }
     const v = this.dacForm.getRawValue();

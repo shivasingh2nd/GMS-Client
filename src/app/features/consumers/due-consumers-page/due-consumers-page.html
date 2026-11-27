@@ -2,8 +2,8 @@
   <div>
     <p class="gms-page-kicker">Follow-up</p>
     <p class="mt-1 max-w-xl text-sm text-[var(--gms-muted)]">
-      Consumers whose interval days have passed since their last DAC and who have not booked
-      again. Longest waiting first.
+      Consumers whose interval days have passed since their last DAC and who have not booked again.
+      Longest waiting first.
     </p>
   </div>
   <div class="gms-page-actions">
@@ -84,7 +84,7 @@
           <th>Phone</th>
           <th>Last DAC</th>
           <th>Distributor</th>
-          <th style="width: 7rem" class="text-right">Action</th>
+          <th style="width: 6rem" class="text-right">Actions</th>
         </tr>
       </ng-template>
       <ng-template #body let-row>
@@ -114,11 +114,14 @@
           <td>
             <div class="flex justify-end">
               <p-button
-                label="Add DAC"
                 icon="pi pi-plus"
-                size="small"
+                severity="secondary"
+                [rounded]="true"
+                [text]="true"
                 [disabled]="row.isBlocked"
                 (onClick)="openDac(row)"
+                [attr.title]="row.isBlocked ? 'Blocked — unblock from DAC entry' : 'Add DAC'"
+                ariaLabel="Add DAC"
               />
             </div>
           </td>
@@ -166,26 +169,66 @@
           · last DAC {{ formatDate(target.lastDacDate) }}
         }
       </p>
-      <label class="block">
-        <span class="gms-field-label">Booking distributor *</span>
-        <p-select
-          formControlName="bookingDistributorId"
-          inputId="dueBookingDistributor"
-          [options]="bookingOptions()"
-          optionLabel="label"
-          optionValue="_id"
-          placeholder="Select distributor"
-          [filter]="true"
-          filterPlaceholder="Search distributor"
-          appendTo="body"
-          styleClass="w-full gms-select"
-          panelStyleClass="gms-select-panel"
+      <div class="gms-field-with-action">
+        <label class="block min-w-0">
+          <span class="gms-field-label">Booking distributor *</span>
+          <p-select
+            formControlName="bookingDistributorId"
+            inputId="dueBookingDistributor"
+            [options]="bookingOptions()"
+            optionLabel="label"
+            optionValue="_id"
+            placeholder="Select distributor"
+            [filter]="true"
+            filterPlaceholder="Search distributor"
+            appendTo="body"
+            styleClass="w-full gms-select"
+            panelStyleClass="gms-select-panel"
+          />
+        </label>
+        <p-button
+          type="button"
+          severity="secondary"
+          [outlined]="true"
+          [icon]="
+            isDefaultBookingDistributor(dacForm.controls.bookingDistributorId.value)
+              ? 'pi pi-bookmark-fill'
+              : 'pi pi-bookmark'
+          "
+          [styleClass]="
+            isDefaultBookingDistributor(dacForm.controls.bookingDistributorId.value)
+              ? 'gms-icon-btn is-default'
+              : 'gms-icon-btn'
+          "
+          [disabled]="!dacForm.controls.bookingDistributorId.value"
+          (onClick)="setDefaultBookingDistributor()"
+          [attr.title]="
+            isDefaultBookingDistributor(dacForm.controls.bookingDistributorId.value)
+              ? 'Clear default DAC booking distributor'
+              : 'Set as default DAC booking distributor'
+          "
+          ariaLabel="Toggle default DAC booking distributor"
         />
-      </label>
+      </div>
       <div class="grid gap-4 sm:grid-cols-2">
         <label class="block">
           <span class="gms-field-label">DAC number *</span>
-          <input pInputText class="w-full" formControlName="dacNumber" gmsUppercase />
+          <input
+            pInputText
+            class="w-full"
+            formControlName="dacNumber"
+            [maxlength]="dacNumberLength"
+            autocomplete="off"
+            gmsUppercase
+          />
+          @if (
+            dacForm.controls.dacNumber.touched &&
+            dacForm.controls.dacNumber.hasError('dacNumberLength')
+          ) {
+            <p class="mt-1 text-sm text-[#b94a43]" role="alert">
+              DAC number must be exactly {{ dacNumberLength }} characters.
+            </p>
+          }
         </label>
         <label class="block">
           <span class="gms-field-label">DAC date *</span>
@@ -199,19 +242,46 @@
             inputStyleClass="w-full"
           />
         </label>
-        <label class="block">
-          <span class="gms-field-label">Amount *</span>
-          <p-inputnumber
-            formControlName="amount"
-            inputId="dueAmount"
-            mode="currency"
-            currency="INR"
-            locale="en-IN"
-            [min]="0"
-            styleClass="w-full"
-            inputStyleClass="w-full"
+        <div class="gms-field-with-action">
+          <label class="block min-w-0">
+            <span class="gms-field-label">Amount *</span>
+            <p-inputnumber
+              formControlName="amount"
+              inputId="dueAmount"
+              mode="currency"
+              currency="INR"
+              locale="en-IN"
+              [min]="0"
+              styleClass="w-full"
+              inputStyleClass="w-full"
+            />
+          </label>
+          <p-button
+            type="button"
+            severity="secondary"
+            [outlined]="true"
+            [icon]="
+              isDefaultAmount(dacForm.controls.amount.value)
+                ? 'pi pi-bookmark-fill'
+                : 'pi pi-bookmark'
+            "
+            [styleClass]="
+              isDefaultAmount(dacForm.controls.amount.value)
+                ? 'gms-icon-btn is-default'
+                : 'gms-icon-btn'
+            "
+            [disabled]="
+              dacForm.controls.amount.value === null || dacForm.controls.amount.value <= 0
+            "
+            (onClick)="setDefaultAmount()"
+            [attr.title]="
+              isDefaultAmount(dacForm.controls.amount.value)
+                ? 'Clear default DAC amount'
+                : 'Set as default DAC amount'
+            "
+            ariaLabel="Toggle default DAC amount"
           />
-        </label>
+        </div>
         <label class="block">
           <span class="gms-field-label">Payment method *</span>
           <p-select
@@ -243,7 +313,13 @@
       </div>
       <label class="block">
         <span class="gms-field-label">Remarks</span>
-        <textarea pTextarea class="w-full" rows="2" formControlName="remarks" gmsUppercase></textarea>
+        <textarea
+          pTextarea
+          class="w-full"
+          rows="2"
+          formControlName="remarks"
+          gmsUppercase
+        ></textarea>
       </label>
       <div class="gms-dialog-actions">
         <p-button
