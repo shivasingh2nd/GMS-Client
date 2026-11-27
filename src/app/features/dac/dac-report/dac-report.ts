@@ -178,13 +178,28 @@ export class DacReportPage {
       isDeleted: row.isDeleted === true,
     }));
   });
-  readonly columnOptions = REPORT_COLUMNS.map(({ key, label }) => ({ key, label }));
   /** Saved choice (unknown keys dropped), else the defaults. */
   readonly visibleColumns = computed<ReportColumnKey[]>(() => {
     const saved = this.prefs.dacReportColumns();
     if (!saved) return DEFAULT_COLUMN_KEYS;
     const known = new Set<string>(REPORT_COLUMNS.map((c) => c.key));
     return saved.filter((key): key is ReportColumnKey => known.has(key));
+  });
+  /** The last visible column is locked so the table can never end up empty. */
+  readonly columnOptions = computed(() => {
+    const visible = this.visibleColumns();
+    return REPORT_COLUMNS.map(({ key, label }) => ({
+      key,
+      label,
+      disabled: visible.length === 1 && visible[0] === key,
+    }));
+  });
+  readonly columnsCustomized = computed(() => {
+    const visible = new Set<string>(this.visibleColumns());
+    return (
+      visible.size !== DEFAULT_COLUMN_KEYS.length ||
+      DEFAULT_COLUMN_KEYS.some((key) => !visible.has(key))
+    );
   });
   readonly columnCount = computed(() => this.visibleColumns().length + 1); // + actions
   readonly rows = computed(() => this.dacsQuery.data() ?? []);
@@ -265,6 +280,10 @@ export class DacReportPage {
 
   setVisibleColumns(keys: ReportColumnKey[]): void {
     this.prefs.setDacReportColumns(keys);
+  }
+
+  showAllColumns(): void {
+    this.prefs.setDacReportColumns(REPORT_COLUMNS.map((c) => c.key));
   }
 
   resetColumns(): void {
