@@ -190,7 +190,10 @@
                 [rounded]="true"
                 [text]="true"
                 [routerLink]="['/dac-report']"
-                [queryParams]="{ consumerDistributor: distributorId(row), consumerNumber: row.consumerNumber }"
+                [queryParams]="{
+                  consumerDistributor: distributorId(row),
+                  consumerNumber: row.consumerNumber,
+                }"
                 ariaLabel="View DACs"
               />
               @if (!row.isBlocked) {
@@ -363,7 +366,8 @@
           type="submit"
           label="Block"
           icon="pi pi-lock"
-          severity="warn"
+          severity="primary"
+          class=""
           [loading]="blockMutation.isPending()"
         />
       </div>

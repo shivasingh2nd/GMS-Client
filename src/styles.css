@@ -997,3 +997,35 @@ input.p-inputtext:focus-visible,
 ::-webkit-scrollbar-corner {
   background: transparent;
 }
+
+/* Dialog action buttons — consistent height */
+.gms-dialog-actions .p-button,
+.gms-dialog-actions p-button .p-button {
+  height: 2.35rem !important;
+  min-height: 2.35rem !important;
+  padding: 0 0.85rem !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  line-height: 1;
+}
+
+/* Block button — warning style */
+.gms-dialog-actions .p-button-warn,
+.gms-dialog-actions p-button .p-button-warn {
+  color: var(--gms-teal-deep) !important;
+}
+
+/* Block button hover — maintain white text */
+.gms-dialog-actions .p-button-warn:not(.p-disabled):hover {
+  background: #b45309 !important;
+  border-color: #b45309 !important;
+  color: #fff !important;
+}
+
+/* Ensure button label and icon remain white */
+.gms-dialog-actions .p-button-warn:hover .p-button-label,
+.gms-dialog-actions .p-button-warn:hover .p-button-icon {
+  color: #fff !important;
+}
