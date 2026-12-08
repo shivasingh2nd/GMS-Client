@@ -45,6 +45,8 @@ export type DueConsumerFilters = {
   today: string;
   page: number;
   limit: number;
+  /** Export only: return every matching row, not one page. Never part of a cache key. */
+  all?: boolean;
 };
 
 export const queryKeys = {

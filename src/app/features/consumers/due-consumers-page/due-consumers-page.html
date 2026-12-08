@@ -8,6 +8,23 @@
   </div>
   <div class="gms-page-actions">
     <p-button
+      label="PDF"
+      icon="pi pi-file-pdf"
+      severity="secondary"
+      [outlined]="true"
+      [disabled]="totalRecords() === 0 || loading() || exporting()"
+      (onClick)="exportAs('pdf')"
+    />
+    <p-button
+      label="Excel"
+      icon="pi pi-file-excel"
+      severity="secondary"
+      [outlined]="true"
+      [loading]="exporting()"
+      [disabled]="totalRecords() === 0 || loading()"
+      (onClick)="exportAs('xlsx')"
+    />
+    <p-button
       label="Refresh"
       icon="pi pi-refresh"
       severity="secondary"

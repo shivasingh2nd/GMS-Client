@@ -32,7 +32,46 @@ export function downloadCsv(table: ExportTable): void {
   URL.revokeObjectURL(url);
 }
 
-export function downloadPdf(table: ExportTable): void {
+export async function downloadXlsx(table: ExportTable): Promise<void> {
+  // Loaded on demand so the spreadsheet library stays out of the main bundle.
+  const XLSX = await import('@e965/xlsx');
+  const sheetRows: ExportCell[][] = [
+    [table.title],
+    ...(table.subtitle ? [[table.subtitle]] : []),
+    [],
+    table.headers,
+    ...table.rows,
+  ];
+  const sheet = XLSX.utils.aoa_to_sheet(sheetRows);
+  const headerRow = sheetRows.length - table.rows.length - 1;
+  sheet['!cols'] = table.headers.map((header, col) => ({
+    wch: Math.min(
+      40,
+      Math.max(
+        header.length,
+        ...table.rows.slice(0, 500).map((row) => cellText(row[col]).length),
+      ) + 2,
+    ),
+  }));
+  sheet['!autofilter'] = {
+    ref: XLSX.utils.encode_range({
+      s: { r: headerRow, c: 0 },
+      e: { r: headerRow + table.rows.length, c: Math.max(0, table.headers.length - 1) },
+    }),
+  };
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, sheet, table.title.slice(0, 31).replace(/[\\/?*[\]:]/g, ' '));
+  XLSX.writeFile(
+    book,
+    table.filename.endsWith('.xlsx') ? table.filename : `${table.filename}.xlsx`,
+  );
+}
+
+/**
+ * `target` lets a caller open the print window inside the click handler, before
+ * any await: browsers block window.open once the user gesture has expired.
+ */
+export function downloadPdf(table: ExportTable, target?: Window | null): void {
   const headerHtml = table.headers
     .map((h) => `<th>${escapeHtml(h)}</th>`)
     .join('');
@@ -74,7 +113,7 @@ export function downloadPdf(table: ExportTable): void {
 </body>
 </html>`;
 
-  const win = window.open('', '_blank');
+  const win = target ?? window.open('', '_blank');
   if (!win) return;
   win.document.open();
   win.document.write(html);

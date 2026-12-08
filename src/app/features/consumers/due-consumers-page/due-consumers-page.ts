@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import {
   AbstractControl,
   FormBuilder,
@@ -38,6 +38,7 @@ import { distributorIdFromParty, distributorOptionLabel } from '../../../core/ut
 import { toastMissingRequired } from '../../../core/utils/form-validation';
 import { toUpperAlpha, UppercaseInputDirective } from '../../../shared/uppercase-input.directive';
 import { toIsoDate, formatDisplayDate } from '../../../core/utils/date';
+import { downloadPdf, downloadXlsx, ExportTable } from '../../../core/utils/export-report';
 import { distributorLabel } from '../../../core/utils/distributor';
 import { QueryState } from '../../../shared/query-state/query-state';
 
@@ -69,6 +70,7 @@ function dacNumberLength(control: AbstractControl<string>): ValidationErrors | n
     UppercaseInputDirective,
   ],
   templateUrl: './due-consumers-page.html',
+  host: { '(window:focus)': 'syncToday()' },
 })
 export class DueConsumersPage {
   private readonly api = inject(ConsumerService);
@@ -88,11 +90,21 @@ export class DueConsumersPage {
   readonly showNeverBooked = signal(false);
   readonly page = signal(1);
 
-  // Part of the query key, so the list refreshes on its own after midnight.
-  private readonly today = toIsoDate(new Date());
+  // Part of the query key, so the list refetches by itself when the day changes.
+  private readonly today = signal(toIsoDate(new Date()));
+
+  constructor() {
+    // Adding a DAC can empty the last page; step back instead of showing "nobody is overdue".
+    effect(() => {
+      const total = this.dueQuery.data()?.total;
+      if (total === undefined || this.dueQuery.isFetching()) return;
+      const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      if (this.page() > lastPage) this.page.set(lastPage);
+    });
+  }
 
   private readonly filters = computed<DueConsumerFilters>(() => ({
-    today: this.today,
+    today: this.today(),
     distributor: this.distributorId() || undefined,
     includeNeverBooked: this.showNeverBooked() || undefined,
     page: this.page(),
@@ -286,7 +298,68 @@ export class DueConsumersPage {
     this.page.set(Math.floor((event.first ?? 0) / rows) + 1);
   }
 
+  /** A tab left open overnight must not keep measuring intervals against yesterday. */
+  syncToday(): void {
+    const now = toIsoDate(new Date());
+    if (now !== this.today()) this.today.set(now);
+  }
+
   refresh(): void {
+    this.syncToday();
     this.dueQuery.refetch();
+  }
+
+  // ---- Export ------------------------------------------------------------
+  readonly exporting = signal(false);
+
+  async exportAs(kind: 'pdf' | 'xlsx'): Promise<void> {
+    if (this.exporting() || this.totalRecords() === 0) return;
+    // Open the print window now, while the click still counts as a user gesture.
+    const printWindow = kind === 'pdf' ? window.open('', '_blank') : null;
+    this.exporting.set(true);
+    try {
+      const shown = this.rows();
+      const everything =
+        shown.length >= this.totalRecords() && this.page() === 1
+          ? shown
+          : (await lastValueFrom(this.api.listDue({ ...this.filters(), page: 1, all: true })))
+              .items;
+      const table = this.buildExportTable(everything);
+      if (kind === 'pdf') downloadPdf(table, printWindow);
+      else await downloadXlsx(table);
+    } catch (err) {
+      printWindow?.close();
+      this.messages.add({
+        severity: 'error',
+        summary: 'Export failed',
+        detail: apiErrorMessage(err),
+      });
+    } finally {
+      this.exporting.set(false);
+    }
+  }
+
+  private buildExportTable(items: DueConsumer[]): ExportTable {
+    const selected = this.distributors().find((d) => d._id === this.distributorId());
+    const scope = selected ? distributorOptionLabel(selected) : 'All distributors';
+    const notes = [
+      `${items.length} consumers`,
+      scope,
+      `as on ${formatDisplayDate(this.today())}`,
+      this.showNeverBooked() ? 'including consumers with no DACs' : '',
+    ].filter(Boolean);
+    return {
+      title: 'Due Consumers',
+      subtitle: notes.join(' · '),
+      headers: ['Consumer no.', 'Name', 'Phone', 'Last DAC', 'Distributor'],
+      rows: items.map((row) => [
+        row.consumerNumber,
+        row.name,
+        row.phone || '',
+        row.neverBooked ? 'Never booked' : formatDisplayDate(row.lastDacDate),
+        distributorLabel(row.distributor),
+      ]),
+      filename: `due-consumers-${this.today()}`,
+    };
   }
 }

@@ -71,6 +71,7 @@ export class ConsumerService {
       .set('limit', String(filters.limit));
     if (filters.distributor) params = params.set('distributor', filters.distributor);
     if (filters.includeNeverBooked) params = params.set('includeNeverBooked', 'true');
+    if (filters.all) params = params.set('all', 'true');
     return this.http.get<DueConsumerListResponse>(`${this.base}/due`, { params });
   }
 
