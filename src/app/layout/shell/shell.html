@@ -104,6 +104,7 @@
               <a
                 [routerLink]="item.path"
                 routerLinkActive="bg-white/18 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.18)]"
+                [routerLinkActiveOptions]="navActiveOptions"
                 class="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-teal-50/85 transition hover:bg-white/12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 <i [class]="item.icon + ' text-[0.95rem]'" aria-hidden="true"></i>

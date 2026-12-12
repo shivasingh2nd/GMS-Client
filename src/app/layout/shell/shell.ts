@@ -74,6 +74,14 @@ export class ShellLayout {
     return 'Book a delivery against a consumer';
   });
 
+  /** Exact path match so '/consumers' is not highlighted on '/consumers/due'. */
+  readonly navActiveOptions = {
+    paths: 'exact',
+    queryParams: 'ignored',
+    fragment: 'ignored',
+    matrixParams: 'ignored',
+  } as const;
+
   readonly navGroups = computed(() => {
     const groups: NavGroup[] = [
       {
