@@ -219,7 +219,7 @@ export class DacReportPage {
     amount: [null as number | null, Validators.required],
     paymentMethod: ['Cash', Validators.required],
     deliveryDone: [false],
-    intervalDays: [25, [Validators.required, Validators.min(1)]],
+    intervalDays: [this.prefs.defaultIntervalDays(), [Validators.required, Validators.min(1)]],
     remarks: [''],
   });
 
@@ -330,6 +330,38 @@ export class DacReportPage {
     this.consumerNumberFilter = '';
     this.consumerNameFilter = '';
     this.search();
+  }
+
+  isDefaultIntervalDays(days: number | null): boolean {
+    const stored = this.prefs.savedIntervalDays();
+    return stored != null && days != null && stored === days;
+  }
+
+  setDefaultIntervalDays(): void {
+    const days = this.form.controls.intervalDays.value;
+    if (days == null || !Number.isInteger(days) || days <= 0) {
+      this.messages.add({
+        severity: 'warn',
+        summary: 'Enter interval days',
+        detail: 'Type the interval days first, then save it as default.',
+      });
+      return;
+    }
+    if (this.isDefaultIntervalDays(days)) {
+      this.prefs.setDefaultIntervalDays(null);
+      this.messages.add({
+        severity: 'success',
+        summary: 'Default cleared',
+        detail: `Interval days default reset to ${this.prefs.defaultIntervalDays()}`,
+      });
+      return;
+    }
+    this.prefs.setDefaultIntervalDays(days);
+    this.messages.add({
+      severity: 'success',
+      summary: 'Default saved',
+      detail: 'Interval days set as default',
+    });
   }
 
   openEdit(row: Dac): void {

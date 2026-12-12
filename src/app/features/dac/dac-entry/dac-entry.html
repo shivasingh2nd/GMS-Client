@@ -473,16 +473,41 @@
               ariaLabel="Toggle default DAC amount"
             />
           </div>
-          <label class="block">
-            <span class="gms-field-label">Interval days *</span>
-            <p-inputnumber
-              formControlName="intervalDays"
-              inputId="intervalDays"
-              [min]="1"
-              styleClass="w-full"
-              inputStyleClass="w-full"
+          <div class="gms-field-with-action">
+            <label class="block min-w-0">
+              <span class="gms-field-label">Interval days *</span>
+              <p-inputnumber
+                formControlName="intervalDays"
+                inputId="intervalDays"
+                [min]="1"
+                styleClass="w-full"
+                inputStyleClass="w-full"
+              />
+            </label>
+            <p-button
+              type="button"
+              severity="secondary"
+              [outlined]="true"
+              [icon]="
+                isDefaultIntervalDays(form.controls.intervalDays.value)
+                  ? 'pi pi-bookmark-fill'
+                  : 'pi pi-bookmark'
+              "
+              [styleClass]="
+                isDefaultIntervalDays(form.controls.intervalDays.value)
+                  ? 'gms-icon-btn is-default'
+                  : 'gms-icon-btn'
+              "
+              [disabled]="form.controls.intervalDays.value == null || form.controls.intervalDays.value <= 0"
+              (onClick)="setDefaultIntervalDays()"
+              [attr.title]="
+                isDefaultIntervalDays(form.controls.intervalDays.value)
+                  ? 'Reset default interval days to 27'
+                  : 'Set as default interval days'
+              "
+              ariaLabel="Toggle default interval days"
             />
-          </label>
+          </div>
 
           <div class="gms-toggle-row">
             <div>

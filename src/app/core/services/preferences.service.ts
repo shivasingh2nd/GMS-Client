@@ -1,9 +1,13 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, computed, signal } from '@angular/core';
 
 const CONSUMER_DISTRIBUTOR_KEY = 'gms_default_consumer_distributor';
 const BOOKING_DISTRIBUTOR_KEY = 'gms_default_booking_distributor';
 const AMOUNT_KEY = 'gms_default_dac_amount';
+const INTERVAL_DAYS_KEY = 'gms_default_dac_interval_days';
 const DAC_REPORT_COLUMNS_KEY = 'gms_dac_report_columns';
+
+/** Built-in interval days used when the user has not saved their own default. */
+export const DEFAULT_INTERVAL_DAYS = 27;
 
 function readStoredColumns(): string[] | null {
   try {
@@ -21,6 +25,13 @@ function readStoredAmount(): number | null {
   return Number.isFinite(value) && value > 0 ? value : null;
 }
 
+function readStoredIntervalDays(): number | null {
+  const raw = localStorage.getItem(INTERVAL_DAYS_KEY);
+  if (!raw) return null;
+  const value = Number(raw);
+  return Number.isInteger(value) && value > 0 ? value : null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class PreferencesService {
   readonly defaultConsumerDistributorId = signal<string | null>(
@@ -30,6 +41,12 @@ export class PreferencesService {
     localStorage.getItem(BOOKING_DISTRIBUTOR_KEY),
   );
   readonly defaultAmount = signal<number | null>(readStoredAmount());
+
+  /** Interval days the user explicitly saved; null means none saved. */
+  readonly savedIntervalDays = signal<number | null>(readStoredIntervalDays());
+
+  /** Interval days every new DAC form starts with (saved value, else 27). */
+  readonly defaultIntervalDays = computed(() => this.savedIntervalDays() ?? DEFAULT_INTERVAL_DAYS);
 
   /** Visible DAC report columns; null means "use the built-in defaults". */
   readonly dacReportColumns = signal<string[] | null>(readStoredColumns());
@@ -59,6 +76,16 @@ export class PreferencesService {
     }
     localStorage.removeItem(AMOUNT_KEY);
     this.defaultAmount.set(null);
+  }
+
+  setDefaultIntervalDays(days: number | null): void {
+    if (days != null && Number.isInteger(days) && days > 0) {
+      localStorage.setItem(INTERVAL_DAYS_KEY, String(days));
+      this.savedIntervalDays.set(days);
+      return;
+    }
+    localStorage.removeItem(INTERVAL_DAYS_KEY);
+    this.savedIntervalDays.set(null);
   }
 
   private persist(
